@@ -453,6 +453,26 @@ describe('spine-core 4.3 slots a constraint poses', () => {
         spine.destroy();
     });
 
+    it('forgets the draw data it cached for the old skin when the skin changes', () => {
+        const { port } = portOf('4.3');
+        const spine = port.create(read43(port));
+        const target = spine as unknown as {
+            attachmentCacheData: Record<string, unknown>[];
+            _validateAndTransformAttachments(): void;
+        };
+
+        target._validateAndTransformAttachments();
+        const cached = () =>
+            target.attachmentCacheData.filter((entries) => Object.keys(entries).length).length;
+
+        expect(cached()).toBeGreaterThan(0);
+
+        port.skinChanged?.(spine);
+
+        expect(cached()).toBe(0);
+        spine.destroy();
+    });
+
     function read43(port: ReturnType<typeof portOf>['port'], atlas = RIG_ATLAS) {
         return port.readSkeleton(RIGS['4.3'], atlas, { 'rig.png': page(64, 64) });
     }

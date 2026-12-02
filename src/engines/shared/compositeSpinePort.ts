@@ -247,6 +247,7 @@ export function createCompositeSpinePort<T extends EngineTypes = EngineTypes>(
             return owner ? owner.port.regionTexture(attachment, slot) : null;
         },
 
+        skinChanged: (spine) => portOf(spine, 'spine').skinChanged?.(spine),
         shieldShapes: (spine) => portOf(spine, 'spine').shieldShapes(spine),
         exposeShapes: (spine) => portOf(spine, 'spine').exposeShapes(spine),
 

@@ -45,6 +45,20 @@ describe('SkinsController', () => {
         expect(hero.__setupPoseCount).toBe(1);
     });
 
+    it('applyBySpineID tells the engine the skin changed, after the slots are reset', () => {
+        const hero: FakeSpine = createFakeSpine({ skins: ['red'] });
+        const skinChanged = vi.fn(() => expect(hero.__setupPoseCount).toBe(1));
+        const engine = {
+            ...fakeEngine,
+            spine: { ...fakeEngine.spine, skinChanged },
+        } as typeof fakeEngine;
+        const ctl = new SkinsController(engine, asSpineMap({ hero }));
+
+        ctl.applyBySpineID('hero', 'red');
+
+        expect(skinChanged).toHaveBeenCalledWith(hero);
+    });
+
     it('applyBySpineID warns when the spine is unknown', () => {
         const ctl = new SkinsController(fakeEngine, new Map());
         ctl.applyBySpineID('missing', 'red');

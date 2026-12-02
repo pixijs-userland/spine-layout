@@ -49,6 +49,7 @@ export class SkinsController<T extends EngineTypes = EngineTypes> {
 
         spine.skeleton.setSkin(skin);
         this.engine.spine.setupPose(spine.skeleton, 'slots');
+        this.engine.spine.skinChanged?.(spine);
     }
 
     /** Records a skin name as available for the given spine (used during initialization). */

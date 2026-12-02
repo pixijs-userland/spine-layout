@@ -248,6 +248,9 @@ export interface SpinePort<T extends EngineTypes> {
      */
     regionTexture(attachment: unknown, slot?: SlotLike): RegionTextureInfo<T['Texture']> | null;
 
+    /** After a skin change, before the next draw: forgets what the renderer kept of the old skin. */
+    skinChanged?(spine: T['Spine']): void;
+
     /**
      * Takes the runtime's own shapes — what it draws the skeleton with — out of hit-testing, those
      * it creates later included, so a click passes through the skeleton to what lies behind it.

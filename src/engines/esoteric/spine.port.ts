@@ -351,6 +351,7 @@ export function createEsotericSpinePort<T extends EngineTypes = EsotericTypes>({
             };
         },
 
+        skinChanged: (spine) => display.skinChanged?.(spine),
         shieldShapes: (spine) => display.shieldShapes(spine),
         exposeShapes: (spine) => display.exposeShapes(spine),
 

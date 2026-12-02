@@ -218,4 +218,6 @@ export interface DisplayShim {
     exposeShapes(spine: EsotericSpine): void;
     detach(spine: EsotericSpine, slotOrChild: string | ContainerLike): void;
     syncSlotObjects(spine: EsotericSpine, drawOrder: SlotLike[]): void;
+    /** After `setSkin`: drops what the renderer cached for the old skin's attachments. */
+    skinChanged?(spine: EsotericSpine): void;
 }
