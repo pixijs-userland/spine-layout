@@ -106,6 +106,19 @@ export function createV8Display(SP: EsotericModule, pixi: PixiV8Like): DisplaySh
 
         detach: (spine, slotOrChild) => spine.removeSlotObject(slotOrChild),
 
+        // spine-pixi-v8 caches each slot's draw data by attachment name alone, so another skin's
+        // attachment of the same name (a mesh `main`, then a region `main`) draws with the first
+        // one's vertices, indices and texture until the cache is dropped
+        skinChanged(target) {
+            const cache = (target as unknown as { attachmentCacheData?: Record<string, unknown>[] })
+                .attachmentCacheData;
+
+            cache?.forEach((entries, index) => {
+                if (Object.keys(entries).length)
+                    cache[index] = Object.create(null) as Record<string, unknown>;
+            });
+        },
+
         syncSlotObjects(spine, drawOrder) {
             drawOrder.forEach((slot) => {
                 const child = spine.getSlotObject(slot);
