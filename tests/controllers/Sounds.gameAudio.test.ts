@@ -8,6 +8,12 @@ vi.mock('howler', () => ({
 import { Howl } from 'howler';
 import { Sounds } from '../../src/core/controllers/Sounds.controller';
 import type { AssetsManifest } from 'pixi.js';
+import type { SoundAdapter } from '../../src/core/config/types';
+
+// The player still serves a layout: its options parameters take the layout's `SoundEvent` too.
+const adapter: SoundAdapter = new Sounds();
+
+void adapter;
 
 /** A fake `Howl` that keeps its `once` handlers, so a test can say when its file loads or fails. */
 type FakeHowl = {

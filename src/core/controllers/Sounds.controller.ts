@@ -1,5 +1,5 @@
 import { Howl, Howler } from 'howler';
-import type { ManifestAssetLike, ManifestLike } from '../config/types';
+import type { ManifestAssetLike, ManifestLike, SoundEvent } from '../config/types';
 
 /**
  * Two places asking for the same FX this close together mean one event, heard twice: the
@@ -315,14 +315,14 @@ export class Sounds {
      *
      * `options` is a layout's {@link SoundEvent} when the layout calls, which carries no volume.
      */
-    playFX(fx?: string | string[], loop = false, options?: PlayOptions) {
+    playFX(fx?: string | string[], loop = false, options?: PlayOptions | SoundEvent) {
         if (!loop && typeof fx === 'string' && fx.endsWith('_loop')) {
             loop = true;
             fx = fx.slice(0, -5);
         }
 
         try {
-            this._playFX(fx, loop, options?.volume);
+            this._playFX(fx, loop, (options as PlayOptions | undefined)?.volume);
         } catch (e) {
             if (this.settings.debug) {
                 console.error('🎶 playFX error', e);
@@ -494,9 +494,11 @@ export class Sounds {
      *
      * `options` is a layout's {@link SoundEvent} when the layout calls, which carries neither field.
      */
-    playMusic(music: string, options?: MusicOptions) {
+    playMusic(music: string, options?: MusicOptions | SoundEvent) {
+        const { volume, fallback } = (options ?? {}) as MusicOptions;
+
         try {
-            this._playMusic(music, options?.volume, options?.fallback);
+            this._playMusic(music, volume, fallback);
         } catch (e) {
             if (this.settings.debug) {
                 console.error('🎶 playMusic error', e);
