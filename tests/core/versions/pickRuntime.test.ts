@@ -93,7 +93,7 @@ describe('pickRuntime', () => {
         );
     });
 
-    it("takes a registered pinned runtime over the export minor's own, as goosicorn's games read 4.2", () => {
+    it("takes a registered pinned runtime over the export minor's own, as a game pinned to 4.2 exports does", () => {
         const pick = pickRuntime('4.2.43', runtimesOf(8), { '4.2': '4.3' }, { file: 'bg.json' });
 
         expect(pick.runtime.minor).toBe('4.3');
