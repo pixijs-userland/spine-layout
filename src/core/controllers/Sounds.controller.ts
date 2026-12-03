@@ -126,6 +126,14 @@ export class Sounds {
     /** When each FX request was last honoured, keyed by request — see DUPLICATE_FX_WINDOW_MS */
     private lastFXPlayedAt: Map<string, number> = new Map();
     private activeMusic: string | null = null;
+    /** The file looping for `activeMusic`: the track itself, or its fallback when it would not load. */
+    private activeTrack: string | null = null;
+    /**
+     * Each sound's volume as it was last set, dial included. Howler keeps volumes per sound id,
+     * and its group volume — what `volume()` reads — stays at 1 unless something set it, so a
+     * fade reads where to start from here.
+     */
+    private currentVolumes: Map<string, number> = new Map();
     /** Sounds whose file would not load, so a track asked for later goes straight to its fallback. */
     private failed: Set<string> = new Set();
     /** The volume each sound's last play asked for, which settings changes keep rather than reset. */
@@ -276,11 +284,18 @@ export class Sounds {
             if (Array.isArray(asset.alias)) {
                 const sources = byFormatPreference(([] as string[]).concat(asset.src as string[]));
 
+                const urls = sources.map((src) => `${base}/${src}`);
+
                 asset.alias.forEach((alias) => {
-                    this.soundNames.set(
-                        alias,
-                        sources.map((src) => `${base}/${src}`),
-                    );
+                    this.soundNames.set(alias, urls);
+
+                    // The bundle-qualified bare name (`audio/DL`) as well. A sound in a subfolder has
+                    // only its path alias (`audio/music/DL`) once AssetPack has dropped the bare one
+                    // over a clash with another asset, and a request names the sound alone. The first
+                    // sound of the bundle to reach a bare name keeps it.
+                    const key = `${bundleName}/${bareName(alias)}`;
+
+                    if (!this.soundNames.has(key)) this.soundNames.set(key, urls);
                 });
             }
         });
@@ -408,9 +423,11 @@ export class Sounds {
 
         instance.loop(loop, id);
         instance.volume(volume, id);
+        this.currentVolumes.set(sound, volume);
 
+        // Only a stop takes a name off: a one-shot of the same file over its running loop leaves
+        // the loop playing.
         if (loop) this.loops.add(sound);
-        else this.loops.delete(sound);
 
         return instance;
     }
@@ -438,7 +455,12 @@ export class Sounds {
         const scaled = volume * this.settings.fxLevel;
 
         new Set([fx, ...this.variantsOf(fx)]).forEach((name) => {
-            this.fxSounds.get(name)?.volume(scaled);
+            const instance = this.fxSounds.get(name);
+
+            if (!instance) return;
+
+            instance.volume(scaled);
+            this.currentVolumes.set(name, scaled);
         });
     }
 
@@ -455,8 +477,10 @@ export class Sounds {
             if (!instance?.playing()) return;
 
             const level = music ? this.settings.musicLevel : this.settings.fxLevel;
+            const target = to * level;
 
-            instance.fade(instance.volume() as number, to * level, ms);
+            instance.fade(this.currentVolumes.get(sound) ?? 1, target, ms);
+            this.currentVolumes.set(sound, target);
         });
     }
 
@@ -523,6 +547,12 @@ export class Sounds {
             console.log('🎶 Play music', track);
         }
 
+        // Its fallback, already looping for some other request, carries on rather than restarting.
+        if (track === this.activeTrack) {
+            this.activeMusic = music;
+            return;
+        }
+
         this.stopAllMusic();
 
         if (volume === undefined) this.playVolumes.delete(track);
@@ -539,6 +569,7 @@ export class Sounds {
 
         this.musicSounds.set(track, instance);
         this.activeMusic = music;
+        this.activeTrack = track;
 
         if (track !== music || !fallback) return;
 
@@ -547,6 +578,7 @@ export class Sounds {
             if (this.activeMusic !== music) return;
 
             this.activeMusic = null;
+            this.activeTrack = null;
             this._playMusic(fallback, volume, undefined);
             this.activeMusic = music;
         });
@@ -554,10 +586,10 @@ export class Sounds {
 
     /**
      * Stops the music: all of it, or only `music` when another track is the one playing (a
-     * no-op then, unless that track is still fading out).
+     * no-op then, unless that track is still fading out). A fallback stops by its own name too.
      */
     stopMusic(music?: string) {
-        if (music === undefined || music === this.activeMusic) {
+        if (music === undefined || music === this.activeMusic || music === this.activeTrack) {
             this.stopAllMusic();
             return;
         }
@@ -577,6 +609,7 @@ export class Sounds {
         }
 
         this.activeMusic = null;
+        this.activeTrack = null;
     }
 
     private muteFX() {
@@ -625,8 +658,15 @@ export class Sounds {
         if (this.settings.musicMuted) this.muteMusic();
         else this.unmuteMusic();
 
-        this.musicSounds.forEach((sound, name) => sound.volume(this.musicVolumeOf(name)));
-        this.fxSounds.forEach((sound, name) => sound.volume(this.fxVolumeOf(name)));
+        this.musicSounds.forEach((sound, name) =>
+            this.retune(sound, name, this.musicVolumeOf(name)),
+        );
+        this.fxSounds.forEach((sound, name) => this.retune(sound, name, this.fxVolumeOf(name)));
+    }
+
+    private retune(instance: Howl, name: string, volume: number) {
+        instance.volume(volume);
+        this.currentVolumes.set(name, volume);
     }
 
     private fxVolumeOf(sound: string): number {
@@ -683,7 +723,9 @@ export class Sounds {
                         next.once('load', () => {
                             const previous = this.sounds.get(name);
                             const music = this.musicSounds.has(name);
-                            const relooping = previous?.playing() && this.loops.has(name);
+                            // A loop still queued on a file that has not loaded counts as playing:
+                            // unloading that file drops the queued play.
+                            const relooping = previous !== undefined && this.loops.has(name);
 
                             previous?.unload();
                             this.soundNames.set(name, { src, format });
@@ -756,8 +798,10 @@ export class Sounds {
         this.soundNames.clear();
         this.failed.clear();
         this.playVolumes.clear();
+        this.currentVolumes.clear();
         this.loops.clear();
         this.activeMusic = null;
+        this.activeTrack = null;
         this.onActivationCallbacks = [];
         this.onReadyCallbacks = [];
         this.initialized = false;

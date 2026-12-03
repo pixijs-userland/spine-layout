@@ -42,7 +42,8 @@ function makeHowl(options: { src: string[]; format?: string[] }): FakeHowl {
         play: vi.fn(() => 7),
         stop: vi.fn(),
         mute: vi.fn(),
-        volume: vi.fn(() => 0.6),
+        // As Howler's: with no arguments, the group volume, which per-id calls leave at 1.
+        volume: vi.fn(() => 1),
         loop: vi.fn(),
         fade: vi.fn(),
         playing: vi.fn(() => false),
@@ -138,6 +139,51 @@ describe('Sounds – the bundle', () => {
     });
 });
 
+describe('Sounds – a sound with only a path alias', () => {
+    // AssetPack drops a bare alias another asset also claims: big-hunt's `DL` music beside the
+    // `DL` symbol spine keeps only its path aliases.
+    const pathOnly = {
+        bundles: [
+            {
+                name: 'audio',
+                assets: [
+                    {
+                        alias: ['audio/music/DL.mp3', 'audio/music/DL', 'DL.mp3'],
+                        src: ['audio/music/DL.ogg'],
+                    },
+                    { alias: ['audio/Win', 'Win'], src: ['audio/Win.ogg'] },
+                ],
+            },
+        ],
+    } as AssetsManifest;
+
+    it('is found by its bare name', () => {
+        const s = new Sounds();
+
+        s.init(pathOnly, { bundle: 'audio' });
+        s.onUserInteraction();
+        s.playMusic('DL');
+
+        expect(s.has('DL')).toBe(true);
+        expect(howlOf('DL').src).toEqual(['assets/audio/music/DL.ogg']);
+    });
+
+    it('is preloaded once, under its bare name', async () => {
+        const s = new Sounds();
+
+        s.init(pathOnly, { bundle: 'audio' });
+        const loading = s.preload();
+
+        howls.forEach((howl) => howl.emit('load'));
+        await loading;
+
+        expect(howls.map((howl) => howl.src[0]).sort()).toEqual([
+            'assets/audio/Win.ogg',
+            'assets/audio/music/DL.ogg',
+        ]);
+    });
+});
+
 describe('Sounds – a volume per play', () => {
     it('plays an FX at the volume asked for, scaled by fxLevel, on its own sound id', () => {
         const s = ready({ fxVolume: 0.8, fxLevel: 0.5 }, ['Win']);
@@ -192,24 +238,35 @@ describe('Sounds – a volume per play', () => {
 });
 
 describe('Sounds – fade', () => {
-    it('fades a playing FX from where it is to the level asked for', () => {
-        const s = ready({ fxLevel: 0.5 }, ['WinBig']);
+    it('fades a playing FX from the level it was played at, not the group volume', () => {
+        const s = ready({ fxLevel: 0.5 }, ['WinEpic']);
 
-        s.playFX('WinBig');
-        howlOf('WinBig').playing.mockReturnValue(true);
-        s.fade('WinBig', 0, 300);
+        s.playFX('WinEpic', false, { volume: 0.4 });
+        howlOf('WinEpic').playing.mockReturnValue(true);
+        s.fade('WinEpic', 0, 300);
 
-        expect(howlOf('WinBig').fade).toHaveBeenCalledWith(0.6, 0, 300);
+        expect(howlOf('WinEpic').fade).toHaveBeenCalledWith(0.2, 0, 300);
     });
 
-    it('fades music by musicLevel', () => {
-        const s = ready({ musicLevel: 0.5 }, ['Main']);
+    it('fades music by musicLevel, from its authored level', () => {
+        const s = ready({ musicVolume: 0.8, musicLevel: 0.5 }, ['Main']);
 
         s.playMusic('Main');
         howlOf('Main').playing.mockReturnValue(true);
         s.fade('Main', 1, 100);
 
-        expect(howlOf('Main').fade).toHaveBeenCalledWith(0.6, 0.5, 100);
+        expect(howlOf('Main').fade).toHaveBeenCalledWith(0.4, 0.5, 100);
+    });
+
+    it('starts a second fade where the first one was headed', () => {
+        const s = ready({}, ['Main']);
+
+        s.playMusic('Main', { volume: 0.6 });
+        howlOf('Main').playing.mockReturnValue(true);
+        s.fade('Main', 0.2, 100);
+        s.fade('Main', 0, 100);
+
+        expect(howlOf('Main').fade).toHaveBeenLastCalledWith(0.2, 0, 100);
     });
 
     it('leaves a sound that is not playing alone', () => {
@@ -291,6 +348,37 @@ describe('Sounds – a music fallback', () => {
         expect(howlOf('Free Spins').play).toHaveBeenCalledTimes(2);
     });
 
+    it('stops by the fallback’s own name, and the track can be asked for again', () => {
+        const s = ready({}, ['Enhanced Free Spins', 'Free Spins']);
+
+        s.playMusic('Enhanced Free Spins', { fallback: 'Free Spins' });
+        howlOf('Enhanced Free Spins').emit('loaderror');
+        s.stopMusic('Free Spins');
+        howlOf('Free Spins').play.mockClear();
+        s.playMusic('Enhanced Free Spins', { fallback: 'Free Spins' });
+
+        expect(howlOf('Free Spins').play).toHaveBeenCalledOnce();
+    });
+
+    it('lets a fallback that is already playing carry on', () => {
+        const s = ready({}, ['Enhanced Free Spins', 'Free Spins']);
+
+        s.playMusic('Enhanced Free Spins', { fallback: 'Free Spins' });
+        howlOf('Enhanced Free Spins').emit('loaderror');
+        s.stopMusic();
+        s.playMusic('Free Spins');
+        howlOf('Free Spins').play.mockClear();
+        howlOf('Free Spins').stop.mockClear();
+        s.playMusic('Enhanced Free Spins', { fallback: 'Free Spins' });
+
+        expect(howlOf('Free Spins').play).not.toHaveBeenCalled();
+        expect(howlOf('Free Spins').stop).not.toHaveBeenCalled();
+
+        s.stopMusic('Enhanced Free Spins');
+
+        expect(howlOf('Free Spins').stop).toHaveBeenCalled();
+    });
+
     it('plays no fallback when other music has started meanwhile', () => {
         const s = ready({}, ['Enhanced Free Spins', 'Free Spins', 'Main']);
 
@@ -339,6 +427,35 @@ describe('Sounds – replaceSources', () => {
 
         expect(next.loop).toHaveBeenCalledWith(true, 7);
         expect(next.volume).toHaveBeenCalledWith(0.4, 7);
+    });
+
+    it('restarts a loop still queued on a file that has not loaded', async () => {
+        const s = ready({}, ['Main']);
+
+        s.playMusic('Main');
+        const replaced = s.replaceSources([{ name: 'Main', src: ['blob:/Main.x'] }]);
+        const next = howls[howls.length - 1];
+
+        next.emit('load');
+        await replaced;
+
+        expect(next.play).toHaveBeenCalled();
+        expect(next.loop).toHaveBeenCalledWith(true, 7);
+    });
+
+    it('restarts a loop that a one-shot of the same file played over', async () => {
+        const s = ready({}, ['ambience']);
+
+        s.playFX('ambience', true);
+        vi.advanceTimersByTime(50);
+        s.playFX('ambience');
+        const replaced = s.replaceSources([{ name: 'ambience', src: ['blob:/ambience.x'] }]);
+        const next = howls[howls.length - 1];
+
+        next.emit('load');
+        await replaced;
+
+        expect(next.loop).toHaveBeenCalledWith(true, 7);
     });
 
     it('keeps the working file when the new one will not load', async () => {
