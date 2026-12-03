@@ -19,7 +19,7 @@ const bonesOnly = {
 const manifest = (aliases: string[]): AssetsManifest =>
     ({
         bundles: [{ name: 'default', assets: aliases.map((alias) => ({ alias: [alias] })) }],
-    }) as unknown as AssetsManifest;
+    } as unknown as AssetsManifest);
 
 describe('SpineLayout — options', () => {
     it("keeps the caller's options object, so debug writes back to it and controllers read it live", () => {
@@ -890,5 +890,26 @@ describe('SpineLayout — destroy', () => {
         expect(init).not.toHaveBeenCalled();
         expect(adapter.init).toHaveBeenCalledWith(assets);
         expect(adapter.dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands a shared adapter its manifest but leaves it alive on destroy', () => {
+        listeningWindow();
+        const adapter = {
+            init: vi.fn(),
+            dispose: vi.fn(),
+            playMusic: vi.fn(),
+            playFX: vi.fn(),
+            stopFX: vi.fn(),
+        };
+
+        Assets.cache.set('spine/root.json', bonesOnly);
+        const layout = new SpineLayout({ sounds: adapter, sharedSounds: true });
+        const assets = manifest(['spine/root.json']);
+        layout.createInstancesFromManifest(assets, 'spine');
+        layout.destroy();
+        Assets.cache.remove('spine/root.json');
+
+        expect(adapter.init).toHaveBeenCalledWith(assets);
+        expect(adapter.dispose).not.toHaveBeenCalled();
     });
 });

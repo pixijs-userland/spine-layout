@@ -87,10 +87,12 @@ activated: boolean
 ### playFX
 
 ```ts
-playFX(fx?: string | string[], loop?: boolean): Promise<void>
+playFX(fx?: string | string[], loop?: boolean, options?: PlayOptions): void
 ```
 
-Plays a sound effect. Pass an array to pick one entry at random each call. Uses the per-sound override from `soundsVolumes` if present, otherwise `fxVolume`. No-ops until `init()` has been called.
+Plays a sound effect. Pass an array to pick one entry at random each call. Uses the per-sound override from `soundsVolumes` if present, otherwise `fxVolume`. `options.volume` sets this play's volume instead, still scaled by `fxLevel`, and the sound keeps it through later settings changes until a play names another. Each play is its own Howler sound id with its own loop and volume, so a sound already playing keeps its own. No-ops until `init()` has been called.
+
+A play asked for while the file is still loading starts when it arrives.
 
 A name ending in `_loop` is played as a looping FX under its stripped name, so `playFX('spin_loop')`
 and `playFX('spin', true)` are the same call and both are stopped by `stopFX('spin')`. Re-requesting
@@ -127,6 +129,30 @@ one was picked.
 
 ---
 
+### fade
+
+```ts
+fade(name: string, to: number, ms: number): void
+```
+
+Fades a playing FX or music track from its current volume to `to` over `ms`, scaled by `fxLevel` or `musicLevel` for its kind. A no-op for a sound that is not playing. Use it for a sound cut short by a skip rather than stopped dead.
+
+```ts
+sounds.fade('WinBig', 0, 300);
+```
+
+---
+
+### has
+
+```ts
+has(name: string): boolean
+```
+
+Whether the manifest lists the sound, or for a `soundVariants` ID, any of its files.
+
+---
+
 ### setFXVolume
 
 ```ts
@@ -159,14 +185,37 @@ The volume an FX is authored at — `soundsVolumes[fx]` (or its variant group's)
 ### playMusic
 
 ```ts
-playMusic(music: string): Promise<void>
+playMusic(music: string, options?: MusicOptions): void
 ```
+
+`options.volume` sets this play's volume in place of `musicVolume`, still scaled by `musicLevel`. `options.fallback` names a track to play instead when this one's file fails to load. It is stopped by `stopMusic(music)` as if it were the track asked for, and later plays of the track go straight to it.
 
 Starts a looping music track. If a different track is already playing it is stopped first — but only once the new track has actually started, so requesting a track that is missing from the manifest leaves the current music playing. Only other music stops music: FX never do, whatever their name. Calling `playMusic` with the same track name that is already active is a no-op.
 
 ```ts
 sounds.playMusic('bgm_main');
+sounds.playMusic('Enhanced Free Spins', { volume: 0.5, fallback: 'Free Spins' });
 ```
+
+---
+
+### stopMusic
+
+```ts
+stopMusic(music?: string): void
+```
+
+Stops the music. With a name, it stops only when that track is the one playing, so a late stop for a track already replaced leaves the new one alone.
+
+---
+
+### replaceSources
+
+```ts
+replaceSources(entries: SoundSource[]): Promise<string[]>
+```
+
+Points sounds at new files, such as a dev folder's object URLs. Each one is swapped in once it has loaded, so a half-written file never silences a working one. A loop that was playing restarts on the new file at its level. Give `format` for URLs with no extension (`blob:`). Resolves with the names that loaded.
 
 ---
 
@@ -214,6 +263,8 @@ sounds.updateSettings({
 | `soundsVolumes` | `Record<string, number>` | — | Per-sound FX volume overrides, keyed by the prefixed asset name (e.g. `'game1/coin'`). An entry against a `soundVariants` ID covers every file in that set |
 | `soundVariants` | `Record<string, string[]>` | — | Sound IDs that stand for a set of files, one picked at random per play |
 | `prefix` | `string` | — | Prefix prepended to the manifest bundle name and all asset key lookups |
+| `bundle` | `string` | `prefix`, else `'sounds'` | The manifest bundle the sounds are packed in, for a game that packs them under another name (`'audio'`) |
+| `musicLevel` / `fxLevel` | `number` | `1` | The player's dials, 0–1, scaling every music or FX volume |
 | `debug` | `boolean` | `false` | Logs all operations to the console |
 
 ---
@@ -221,5 +272,6 @@ sounds.updateSettings({
 ## Behaviour Notes
 
 - **Tab visibility** — automatically mutes when `document.hidden` becomes `true` and restores when the tab is visible again (respects the `muted` flag).
-- **Asset resolution** — sound names are resolved as `${prefix}/${soundName}` against the manifest. The resolved URL becomes `assets/${prefix}/${soundName}.ogg` for string entries or the raw array for multi-source entries.
+- **Asset resolution** — sound names are resolved as `${bundle}/${soundName}`, then `soundName`, against the manifest. The resolved URL becomes `assets/${prefix}/${soundName}.ogg` for string entries. Multi-source entries are ordered ogg, m4a, mp3, ac3, wav, since Howler plays the first one the browser supports.
+- **Shared with a game** — a layout handed the player with `sharedSounds: true` still gives it the manifest, but its `destroy` does not dispose it. Use that when the game's own sounds play through the same instance.
 - **Singleton** — the exported `sounds` instance is shared across the whole app. Create a `new Sounds()` instance only when you need isolated audio state (e.g. per-scene audio managers).

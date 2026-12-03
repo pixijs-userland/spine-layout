@@ -16,12 +16,15 @@ type FakeHowl = {
     volume: ReturnType<typeof vi.fn>;
     playing: ReturnType<typeof vi.fn>;
     on: ReturnType<typeof vi.fn>;
+    once: ReturnType<typeof vi.fn>;
+    loop: ReturnType<typeof vi.fn>;
+    fade: ReturnType<typeof vi.fn>;
     unload: ReturnType<typeof vi.fn>;
 };
 
 function makeFakeHowl(): FakeHowl {
     return {
-        play: vi.fn(),
+        play: vi.fn(() => 1),
         stop: vi.fn(),
         mute: vi.fn(),
         volume: vi.fn(),
@@ -29,6 +32,9 @@ function makeFakeHowl(): FakeHowl {
         on: vi.fn((event: string, cb: () => void) => {
             if (event === 'end') cb();
         }),
+        once: vi.fn(),
+        loop: vi.fn(),
+        fade: vi.fn(),
         unload: vi.fn(),
     };
 }
@@ -371,7 +377,7 @@ describe('Sounds – playFX', () => {
         passDuplicateWindow();
         await s.playFX('coin');
         expect(vi.mocked(Howl).mock.calls.length).toBe(callsBefore);
-        expect(fakeHowl.play).toHaveBeenCalledOnce();
+        expect(fakeHowl.play).toHaveBeenCalledTimes(2);
     });
 
     it('does not restart a looping fx that is already playing', async () => {
@@ -415,7 +421,7 @@ describe('Sounds – playFX', () => {
 
         await s.playFX('spin_loop');
 
-        expect(Howl).toHaveBeenCalledWith(expect.objectContaining({ loop: true }));
+        expect(fakeHowl.loop).toHaveBeenCalledWith(true, 1);
     });
 
     it('picks randomly from an array argument', async () => {
@@ -444,7 +450,7 @@ describe('Sounds – duplicate fx', () => {
         await s.playFX('coin');
 
         expect(Howl).toHaveBeenCalledOnce();
-        expect(fakeHowl.play).not.toHaveBeenCalled();
+        expect(fakeHowl.play).toHaveBeenCalledOnce();
     });
 
     it('plays again once the window has passed', async () => {
@@ -456,11 +462,11 @@ describe('Sounds – duplicate fx', () => {
         await s.playFX('coin');
         vi.advanceTimersByTime(49);
         await s.playFX('coin');
-        expect(fakeHowl.play).not.toHaveBeenCalled();
+        expect(fakeHowl.play).toHaveBeenCalledOnce();
 
         vi.advanceTimersByTime(1);
         await s.playFX('coin');
-        expect(fakeHowl.play).toHaveBeenCalledOnce();
+        expect(fakeHowl.play).toHaveBeenCalledTimes(2);
     });
 
     it('drops a duplicate request for the same set of variants', async () => {
@@ -498,7 +504,7 @@ describe('Sounds – duplicate fx', () => {
         s.stopFX('coin');
         await s.playFX('coin');
 
-        expect(fakeHowl.play).toHaveBeenCalledOnce();
+        expect(fakeHowl.play).toHaveBeenCalledTimes(2);
     });
 });
 
@@ -605,7 +611,7 @@ describe('Sounds – variants', () => {
 
         await s.playFX('stop');
 
-        expect(Howl).toHaveBeenCalledWith(expect.objectContaining({ volume: 0.5 }));
+        expect(fakeHowl.volume).toHaveBeenCalledWith(0.5, 1);
     });
 
     it('lets a variant name its own volume', async () => {
@@ -621,7 +627,7 @@ describe('Sounds – variants', () => {
 
         await s.playFX('stop');
 
-        expect(Howl).toHaveBeenCalledWith(expect.objectContaining({ volume: 0.2 }));
+        expect(fakeHowl.volume).toHaveBeenCalledWith(0.2, 1);
     });
 });
 
@@ -799,7 +805,7 @@ describe('Sounds – volume levels', () => {
         s.init(makeManifest(['coin']));
         s.onUserInteraction();
         await s.playFX('coin');
-        expect(Howl).toHaveBeenCalledWith(expect.objectContaining({ volume: 0.25 }));
+        expect(fakeHowl.volume).toHaveBeenCalledWith(0.25, 1);
     });
 
     it('scales a per-sound override by fxLevel too', async () => {
@@ -808,7 +814,7 @@ describe('Sounds – volume levels', () => {
         s.init(makeManifest(['coin']));
         s.onUserInteraction();
         await s.playFX('coin');
-        expect(Howl).toHaveBeenCalledWith(expect.objectContaining({ volume: 0.1 * 0.5 }));
+        expect(fakeHowl.volume).toHaveBeenCalledWith(0.1 * 0.5, 1);
     });
 
     it('scales music by musicLevel', async () => {
@@ -817,7 +823,7 @@ describe('Sounds – volume levels', () => {
         s.init(makeManifest(['bgm']));
         s.onUserInteraction();
         await s.playMusic('bgm');
-        expect(Howl).toHaveBeenCalledWith(expect.objectContaining({ volume: 0.2 * 0.5 }));
+        expect(fakeHowl.volume).toHaveBeenCalledWith(0.2 * 0.5, 1);
     });
 
     it('updateSettings retunes playing sounds, per-sound overrides intact', async () => {

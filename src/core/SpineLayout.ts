@@ -309,7 +309,7 @@ export class SpineLayoutCore<T extends EngineTypes = EngineTypes> extends Layout
         const adapter = this.#animations.soundAdapter;
         if (adapter?.init) {
             adapter.init(manifest);
-            this.#ownsSounds = true;
+            this.#ownsSounds = !this.options?.sharedSounds;
         }
 
         this.#animations.playState('init');
@@ -992,8 +992,8 @@ export class SpineLayoutCore<T extends EngineTypes = EngineTypes> extends Layout
             typeof slotOrContainer === 'number'
                 ? slots[slotOrContainer]?.data.name
                 : slots.includes(slotOrContainer as SlotOf<T>)
-                  ? (slotOrContainer as SlotOf<T>).data.name
-                  : (slotOrContainer as string | T['Container']);
+                ? (slotOrContainer as SlotOf<T>).data.name
+                : (slotOrContainer as string | T['Container']);
 
         if (target !== undefined) this.#scene.removeSlotChild(spine, target);
     }
