@@ -2,6 +2,7 @@ import {
     Container,
     Point,
     Rectangle,
+    RenderLayer,
     Sprite,
     Texture,
     type FederatedPointerEvent,
@@ -104,6 +105,17 @@ export const createDisplayPort = (spine: Shapes): DisplayPort<Pixi8Types> => ({
             set: () => {},
             configurable: true,
         });
+    },
+
+    renderLayer(label) {
+        const layer = new RenderLayer();
+        layer.label = label;
+        return layer;
+    },
+
+    drawIn(view, layer) {
+        if (layer) (layer as RenderLayer).attach(view);
+        else view.parentRenderLayer?.detach(view);
     },
 
     get emptyTexture() {

@@ -74,6 +74,15 @@ export class SceneController<T extends EngineTypes = EngineTypes> {
         ReleasedSlotChild<T['Container']> & { spine: T['Spine'] }
     > = new Map();
 
+    /** The layers hung in `layer_<name>` slots, by name. */
+    private layers: Map<string, T['Container']> = new Map();
+    /** What {@link moveToLayer} moved, with the slot it follows and the holder standing in it. */
+    private layered: Map<
+        T['Container'],
+        { spine: T['Spine']; slotName: string; holder: T['Container'] }
+    > = new Map();
+    private warnedNoLayers = false;
+
     constructor(
         private engine: Engine<T>,
         private spines: Map<SpineID, T['Spine']>,
@@ -456,6 +465,119 @@ export class SceneController<T extends EngineTypes = EngineTypes> {
     }
 
     /**
+     * Hangs a render layer in every `layer_<name>` slot. What {@link moveToLayer} moves into one
+     * draws at that slot's depth in the scene while it keeps following its own slot: a symbol
+     * playing its win over every reel, its neighbours included, whatever skeleton each reel is.
+     */
+    attachLayers(only?: Set<SpineID>) {
+        const { display } = this.engine;
+
+        this.eachSpine(only, (spine, spineID) => {
+            spine.skeleton.data.slots.forEach((slot) => {
+                if (!slot.name.startsWith(parcePointers.slot.layer)) return;
+
+                if (!display.renderLayer) {
+                    if (!this.warnedNoLayers) {
+                        console.warn(
+                            `[SpineLayout] "${slot.name}": no render layers on ${this.engine.name}`,
+                        );
+                    }
+                    this.warnedNoLayers = true;
+                    return;
+                }
+
+                const name = slot.name.slice(parcePointers.slot.layer.length);
+
+                if (this.layers.has(name)) {
+                    console.warn(
+                        `[SpineLayout] "${slot.name}" on "${spineID}" repeats a layer: the first one is kept`,
+                    );
+                    return;
+                }
+
+                // pixi's render layer collects itself even where its parent leaves it out of the
+                // build, as a spine does its slot objects: hung bare, it would draw twice
+                const host = display.container({ label: slot.name });
+                const layer = display.renderLayer(slot.name);
+
+                host.addChild(layer);
+                this.engine.spine.attachSlotObject(spine, slot.name, host);
+                this.layers.set(name, layer);
+            });
+        });
+    }
+
+    /** Whether the scene has a `layer_<name>` slot to {@link moveToLayer} into. */
+    hasLayer(name: string): boolean {
+        return this.layers.has(name);
+    }
+
+    /**
+     * Draws what hangs in a slot — a nested spine by id, or a view `addSlotChild` hung — at the
+     * depth of the `layer_<name>` slot. It keeps following its own slot: an empty holder stands
+     * in for it there and passes the slot's transform, alpha and visibility on. Undone by
+     * {@link leaveLayer}, and by `clear()`.
+     *
+     * @returns whether it moved: not without that layer, nor for something hung in no slot.
+     */
+    moveToLayer(target: SpineID | T['Container'], name: string): boolean {
+        const { display } = this.engine;
+        const layer = this.layers.get(name);
+        const child = this.resolveChild(target);
+
+        if (!layer || !child || !display.drawIn) return false;
+        if (!this.layered.has(child) && !this.holdPlace(child)) return false;
+
+        display.drawIn(child, layer);
+        return true;
+    }
+
+    /** Puts what {@link moveToLayer} moved back in its slot, at the slot's own depth. */
+    leaveLayer(target: SpineID | T['Container']) {
+        const child = this.resolveChild(target);
+        const placed = child && this.layered.get(child);
+
+        if (!child || !placed) return;
+
+        this.layered.delete(child);
+        this.engine.display.drawIn?.(child);
+        this.engine.spine.attachSlotObject(placed.spine, placed.slotName, child);
+        placed.holder.destroy();
+    }
+
+    private resolveChild(target: SpineID | T['Container']): T['Container'] | undefined {
+        return typeof target === 'string' ? this.spines.get(target) : target;
+    }
+
+    private holdPlace(child: T['Container']): boolean {
+        const found = this.findSlotOf(child);
+
+        if (!found) return false;
+
+        const holder = this.engine.display.container({ label: `holder_${found.slotName}` });
+
+        this.engine.spine.attachSlotObject(found.spine, found.slotName, holder);
+        holder.addChild(child);
+        this.layered.set(child, { ...found, holder });
+
+        return true;
+    }
+
+    private findSlotOf(child: T['Container']): { spine: T['Spine']; slotName: string } | undefined {
+        const { spine: port } = this.engine;
+
+        for (const spine of this.spines.values()) {
+            const slot = spine.skeleton.data.slots.find(
+                (s) => port.getSlotObject(spine, s.name) === child,
+            );
+
+            if (slot) return { spine, slotName: slot.name };
+        }
+
+        return undefined;
+    }
+
+    /**
      * Pixi hit-tests a spine's children in reverse insertion order, while spine-pixi renders
      * slot objects (buttons, nested spines, texts) in skeleton draw order. When two slot objects
      * overlap, the one rendered on top can lose pointer events to the one below it. Reorders each
@@ -572,6 +694,8 @@ export class SceneController<T extends EngineTypes = EngineTypes> {
     }
 
     clear() {
+        [...this.layered.keys()].forEach((child) => this.leaveLayer(child));
+        this.layers.clear();
         this.releaseSlotChildren();
         this.buttons.clear();
         this.buttonGroups.clear();

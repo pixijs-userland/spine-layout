@@ -4,6 +4,7 @@ export const parcePointers = {
         text: 'text_',
         button: 'button_',
         particles: 'particles_',
+        layer: 'layer_',
     },
     folder: {
         state: 'state_',
