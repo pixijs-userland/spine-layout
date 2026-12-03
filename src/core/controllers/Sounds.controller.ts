@@ -1,5 +1,5 @@
-import { Howl, type HowlOptions, Howler } from 'howler';
-import type { ManifestAssetLike, ManifestLike } from '../config/types';
+import { Howl, Howler } from 'howler';
+import type { ManifestAssetLike, ManifestLike, SoundEvent } from '../config/types';
 
 /**
  * Two places asking for the same FX this close together mean one event, heard twice: the
@@ -8,6 +8,53 @@ import type { ManifestAssetLike, ManifestLike } from '../config/types';
  * sound at double the volume. Play the first, drop the rest of the burst.
  */
 const DUPLICATE_FX_WINDOW_MS = 50;
+
+/**
+ * Formats Howler is handed first when a manifest lists a sound in several. The manifest's own
+ * order is alphabetical over hashed file names, which is no order at all, and Howler plays the
+ * first one the browser supports: ogg is the small low-bitrate variant.
+ */
+const FORMAT_PREFERENCE = ['ogg', 'm4a', 'mp3', 'ac3', 'wav'];
+
+const extOf = (url: string) => url.split('?')[0].split('.').pop()?.toLowerCase() ?? '';
+
+/** A manifest's sources, in {@link FORMAT_PREFERENCE} order; formats not listed keep theirs, last. */
+function byFormatPreference(sources: string[]): string[] {
+    const rank = (url: string) => {
+        const at = FORMAT_PREFERENCE.indexOf(extOf(url));
+
+        return at < 0 ? FORMAT_PREFERENCE.length : at;
+    };
+
+    return [...sources].sort((a, b) => rank(a) - rank(b));
+}
+
+/** How one play of a sound goes, where it differs from the authored mix. */
+export type PlayOptions = {
+    /**
+     * This play's volume, 0 to 1, in place of the authored one (`soundsVolumes`, `fxVolume`,
+     * `musicVolume`). The player's dial (`fxLevel` / `musicLevel`) still scales it.
+     */
+    volume?: number;
+};
+
+export type MusicOptions = PlayOptions & {
+    /**
+     * Played instead when this track's file fails to load, and stopped with it: a feature's
+     * own music falling back to the feature's general one.
+     */
+    fallback?: string;
+};
+
+/** A sound's files from somewhere other than the manifest: a dev folder's object URLs. */
+export type SoundSource = {
+    name: string;
+    src: string[];
+    /** Needed where the URLs carry no extension Howler could read the format from (`blob:`). */
+    format?: string[];
+};
+
+type Registered = string | string[] | { src: string[]; format?: string[] };
 
 /**
  * The name a spine event would ask for, from any of the aliases the manifest lists a sound under.
@@ -29,6 +76,11 @@ export type SoundSettings = {
     muted: boolean;
     /** Path prefix used for sound name lookups and file paths (e.g. 'sounds') */
     prefix?: string | null;
+    /**
+     * The manifest bundle the sounds are packed in, where it is not `prefix` (or `sounds`): a
+     * game whose skins pack them as `audio`.
+     */
+    bundle?: string;
     /**
      * Base path the manifest `src` paths are resolved against (e.g. 'assets' or
      * 'assets/<theme>' when each theme has its own manifest). Defaults to 'assets'.
@@ -67,13 +119,27 @@ export type SoundSettings = {
 export class Sounds {
     private userInteraction = false;
     private initialized = false;
-    private soundNames: Map<string, unknown> = new Map();
+    private soundNames: Map<string, Registered> = new Map();
     private sounds: Map<string, Howl> = new Map();
     private fxSounds: Map<string, Howl> = new Map();
     private musicSounds: Map<string, Howl> = new Map();
     /** When each FX request was last honoured, keyed by request — see DUPLICATE_FX_WINDOW_MS */
     private lastFXPlayedAt: Map<string, number> = new Map();
     private activeMusic: string | null = null;
+    /** The file looping for `activeMusic`: the track itself, or its fallback when it would not load. */
+    private activeTrack: string | null = null;
+    /**
+     * Each sound's volume as it was last set, dial included. Howler keeps volumes per sound id,
+     * and its group volume — what `volume()` reads — stays at 1 unless something set it, so a
+     * fade reads where to start from here.
+     */
+    private currentVolumes: Map<string, number> = new Map();
+    /** Sounds whose file would not load, so a track asked for later goes straight to its fallback. */
+    private failed: Set<string> = new Set();
+    /** The volume each sound's last play asked for, which settings changes keep rather than reset. */
+    private playVolumes: Map<string, number> = new Map();
+    /** Sounds playing as loops, which a dev swap of their file restarts on the new one. */
+    private loops: Set<string> = new Set();
     private onActivationCallbacks: (() => void)[] = [];
     private onReadyCallbacks: (() => void)[] = [];
     private settings: SoundSettings;
@@ -165,28 +231,45 @@ export class Sounds {
     }
 
     private warm(name: string): Promise<void> {
-        const src = this.getSoundName(name);
+        const sound = this.howlFor(name);
 
-        if (src.length === 0) return Promise.resolve();
-
-        const sound = new Howl({ src, preload: true, autoplay: false });
-
-        this.sounds.set(name, sound);
+        if (!sound) return Promise.resolve();
 
         return new Promise((resolve) => {
             sound.once('load', () => resolve());
-            sound.once('loaderror', (_id, error) => {
-                if (this.settings.debug) {
-                    console.warn(`🎶 Could not preload "${name}"`, error);
-                }
-
-                resolve();
-            });
+            sound.once('loaderror', () => resolve());
         });
     }
 
+    /**
+     * The sound's `Howl`, made the first time anything asks for it. One per file: every play of it
+     * is a sound id of that `Howl`, so a stop or a mute reaches all of them. A file that will not
+     * load is remembered, for a track that has a fallback to go to it straight away.
+     */
+    private howlFor(name: string): Howl | null {
+        const existing = this.sounds.get(name);
+
+        if (existing) return existing;
+
+        const source = this.sourceOf(name);
+
+        if (!source) return null;
+
+        const sound = new Howl({ ...source, preload: true, autoplay: false });
+
+        sound.once('loaderror', (_id, error) => {
+            this.failed.add(name);
+
+            if (this.settings.debug) console.warn(`🎶 Could not load "${name}"`, error);
+        });
+        this.sounds.set(name, sound);
+
+        return sound;
+    }
+
     private extractSoundNames(pixiManifest: ManifestLike) {
-        const bundleName = this.settings.prefix || 'sounds';
+        const bundleName = this.bundleName();
+        const base = this.settings.assetBase ?? 'assets';
         const assets: ManifestAssetLike[] =
             (pixiManifest.bundles.find((item) => item.name === bundleName)
                 ?.assets as ManifestAssetLike[]) ?? [];
@@ -195,22 +278,31 @@ export class Sounds {
             if (!asset.src) return;
 
             if (typeof asset.alias === 'string') {
-                this.soundNames.set(asset.alias, asset.src);
+                this.soundNames.set(asset.alias, asset.src as Registered);
             }
 
             if (Array.isArray(asset.alias)) {
-                asset.alias.forEach((alias) => {
-                    if (!asset.src) return;
+                const sources = byFormatPreference(([] as string[]).concat(asset.src as string[]));
 
-                    this.soundNames.set(
-                        alias,
-                        (asset.src as []).map(
-                            (src) => `${this.settings.assetBase ?? 'assets'}/${src}`,
-                        ),
-                    );
+                const urls = sources.map((src) => `${base}/${src}`);
+
+                asset.alias.forEach((alias) => {
+                    this.soundNames.set(alias, urls);
+
+                    // The bundle-qualified bare name (`audio/DL`) as well. A sound in a subfolder has
+                    // only its path alias (`audio/music/DL`) once AssetPack has dropped the bare one
+                    // over a clash with another asset, and a request names the sound alone. The first
+                    // sound of the bundle to reach a bare name keeps it.
+                    const key = `${bundleName}/${bareName(alias)}`;
+
+                    if (!this.soundNames.has(key)) this.soundNames.set(key, urls);
                 });
             }
         });
+    }
+
+    private bundleName(): string {
+        return this.settings.bundle || this.settings.prefix || 'sounds';
     }
 
     onUserInteraction() {
@@ -231,14 +323,21 @@ export class Sounds {
         this.onActivationCallbacks.push(callback);
     }
 
-    playFX(fx?: string | string[], loop = false) {
+    /**
+     * Plays an FX once, or looping. A set of variants (an array, or an ID `soundVariants` names)
+     * plays one of them, picked at random. A loop already running is left to run, and the same
+     * FX asked for again within {@link DUPLICATE_FX_WINDOW_MS} plays once.
+     *
+     * `options` is a layout's {@link SoundEvent} when the layout calls, which carries no volume.
+     */
+    playFX(fx?: string | string[], loop = false, options?: PlayOptions | SoundEvent) {
         if (!loop && typeof fx === 'string' && fx.endsWith('_loop')) {
             loop = true;
             fx = fx.slice(0, -5);
         }
 
         try {
-            this._playFX(fx, loop);
+            this._playFX(fx, loop, (options as PlayOptions | undefined)?.volume);
         } catch (e) {
             if (this.settings.debug) {
                 console.error('🎶 playFX error', e);
@@ -246,7 +345,7 @@ export class Sounds {
         }
     }
 
-    private _playFX(fx?: string | string[], loop = false) {
+    private _playFX(fx: string | string[] | undefined, loop: boolean, volume: number | undefined) {
         // Note: we intentionally do not gate on `userInteraction` here. Sounds
         // triggered by the init animation (which runs before the first user
         // interaction) should start playing immediately in a muted state — the
@@ -288,31 +387,49 @@ export class Sounds {
         if (loop && candidates.some((name) => this.fxSounds.get(name)?.playing())) return;
 
         const sound = candidates[Math.floor(Math.random() * candidates.length)];
-        const fxInstance = this.fxSounds.get(sound);
-
-        if (fxInstance) {
-            fxInstance.play();
-            return;
-        }
 
         if (this.settings.debug) {
             console.log('🎶 Play FX', sound);
         }
 
-        const newInstance = this.addAndPlay(sound, {
-            loop,
-            volume: this.fxVolumeOf(sound),
-            mute: this.settings.fxMuted,
-        });
+        if (volume === undefined) this.playVolumes.delete(sound);
+        else this.playVolumes.set(sound, volume);
 
-        if (!newInstance) {
+        const instance = this.start(sound, loop, this.fxVolumeOf(sound), this.settings.fxMuted);
+
+        if (!instance) {
             if (this.settings.debug) {
                 console.warn(`Failed to play FX: ${sound} - sound not found`);
             }
             return;
         }
 
-        this.fxSounds.set(sound, newInstance);
+        this.fxSounds.set(sound, instance);
+    }
+
+    /**
+     * Starts one play of a sound: a new sound id of its `Howl`, looping or not and at the volume
+     * given. Per id, so a sound already playing keeps its own loop and level. Howler holds a play
+     * asked for while the file is still loading and starts it on arrival.
+     */
+    private start(sound: string, loop: boolean, volume: number, muted: boolean): Howl | null {
+        const instance = this.howlFor(sound);
+
+        if (!instance) return null;
+
+        instance.mute(muted);
+
+        const id = instance.play();
+
+        instance.loop(loop, id);
+        instance.volume(volume, id);
+        this.currentVolumes.set(sound, volume);
+
+        // Only a stop takes a name off: a one-shot of the same file over its running loop leaves
+        // the loop playing.
+        if (loop) this.loops.add(sound);
+
+        return instance;
     }
 
     /**
@@ -338,8 +455,38 @@ export class Sounds {
         const scaled = volume * this.settings.fxLevel;
 
         new Set([fx, ...this.variantsOf(fx)]).forEach((name) => {
-            this.fxSounds.get(name)?.volume(scaled);
+            const instance = this.fxSounds.get(name);
+
+            if (!instance) return;
+
+            instance.volume(scaled);
+            this.currentVolumes.set(name, scaled);
         });
+    }
+
+    /**
+     * Fades a playing sound, FX or music, from where it is now to `to` (0 to 1, scaled by the
+     * player's dial for its kind) over `ms`. A sound cut short by a skip, rather than stopped
+     * dead. A no-op for a sound that is not playing.
+     */
+    fade(name: string, to: number, ms: number) {
+        new Set([name, ...this.variantsOf(name)]).forEach((sound) => {
+            const music = this.musicSounds.get(sound);
+            const instance = music ?? this.fxSounds.get(sound);
+
+            if (!instance?.playing()) return;
+
+            const level = music ? this.settings.musicLevel : this.settings.fxLevel;
+            const target = to * level;
+
+            instance.fade(this.currentVolumes.get(sound) ?? 1, target, ms);
+            this.currentVolumes.set(sound, target);
+        });
+    }
+
+    /** Whether the manifest lists this sound (or, for a set of variants, any of them). */
+    has(name: string): boolean {
+        return this.candidatesFor(name).length > 0;
     }
 
     stopFX(fx: string) {
@@ -350,6 +497,8 @@ export class Sounds {
         // Every file the name can reach, not just the name itself: a `stopFX('stop')` is the
         // inverse of the `playFX('stop')` that may well have started `stop_2`.
         new Set([fx, ...this.variantsOf(fx)]).forEach((name) => {
+            this.loops.delete(name);
+
             const fxInstance = this.fxSounds.get(name);
 
             if (!fxInstance) return;
@@ -362,9 +511,18 @@ export class Sounds {
         });
     }
 
-    playMusic(music: string) {
+    /**
+     * Loops a music track, stopping the one before it. A track the manifest lacks leaves the
+     * current one playing: only other music stops music. Asked for while already playing, it
+     * carries on rather than restarting.
+     *
+     * `options` is a layout's {@link SoundEvent} when the layout calls, which carries neither field.
+     */
+    playMusic(music: string, options?: MusicOptions | SoundEvent) {
+        const { volume, fallback } = (options ?? {}) as MusicOptions;
+
         try {
-            this._playMusic(music);
+            this._playMusic(music, volume, fallback);
         } catch (e) {
             if (this.settings.debug) {
                 console.error('🎶 playMusic error', e);
@@ -372,91 +530,86 @@ export class Sounds {
         }
     }
 
-    private _playMusic(music: string) {
+    private _playMusic(music: string, volume: number | undefined, fallback: string | undefined) {
         if (this.activeMusic === music) return;
 
-        const musicInstance = this.musicSounds.get(music);
+        const track = fallback && this.failed.has(music) ? fallback : music;
 
-        if (musicInstance) {
-            this.stopAllMusic();
-            musicInstance.play();
-            this.activeMusic = music;
-            return;
-        }
-
-        if (this.settings.debug) {
-            console.log('🎶 Play music', music);
-        }
-
-        // Started before the outgoing track is stopped, on purpose: a track that cannot be
-        // resolved must leave the current music playing. Only other music stops music.
-        const newInstance = this.addAndPlay(music, {
-            loop: true,
-            volume: this.settings.musicVolume * this.settings.musicLevel,
-            mute: this.settings.musicMuted,
-        });
-
-        if (!newInstance) {
+        if (this.resolveSoundKey(track) === null) {
             if (this.settings.debug) {
-                console.warn(`Failed to play music: ${music} - sound not found`);
+                console.warn(`Failed to play music: ${track} - sound not found`);
             }
 
             return;
         }
 
-        // `newInstance` is not registered yet, so it survives the stop
+        if (this.settings.debug) {
+            console.log('🎶 Play music', track);
+        }
+
+        // Its fallback, already looping for some other request, carries on rather than restarting.
+        if (track === this.activeTrack) {
+            this.activeMusic = music;
+            return;
+        }
+
         this.stopAllMusic();
 
-        this.musicSounds.set(music, newInstance);
+        if (volume === undefined) this.playVolumes.delete(track);
+        else this.playVolumes.set(track, volume);
+
+        const instance = this.start(
+            track,
+            true,
+            this.musicVolumeOf(track),
+            this.settings.musicMuted,
+        );
+
+        if (!instance) return;
+
+        this.musicSounds.set(track, instance);
         this.activeMusic = music;
+        this.activeTrack = track;
+
+        if (track !== music || !fallback) return;
+
+        // Still the track asked for once its file gives up: `stopMusic(music)` stops the fallback.
+        instance.once('loaderror', () => {
+            if (this.activeMusic !== music) return;
+
+            this.activeMusic = null;
+            this.activeTrack = null;
+            this._playMusic(fallback, volume, undefined);
+            this.activeMusic = music;
+        });
+    }
+
+    /**
+     * Stops the music: all of it, or only `music` when another track is the one playing (a
+     * no-op then, unless that track is still fading out). A fallback stops by its own name too.
+     */
+    stopMusic(music?: string) {
+        if (music === undefined || music === this.activeMusic || music === this.activeTrack) {
+            this.stopAllMusic();
+            return;
+        }
+
+        this.loops.delete(music);
+        this.musicSounds.get(music)?.stop();
     }
 
     private stopAllMusic() {
-        this.musicSounds.forEach((sound) => sound.stop());
+        this.musicSounds.forEach((sound, name) => {
+            this.loops.delete(name);
+            sound.stop();
+        });
 
         if (this.settings.debug) {
             console.log('🎶 Stop all music');
         }
 
         this.activeMusic = null;
-    }
-
-    private addAndPlay(soundName: string, settings: Partial<HowlOptions>): Howl | null {
-        const existing = this.sounds.get(soundName);
-
-        if (existing) {
-            // A sound made earlier carries whatever it was made with, and `preload` makes them
-            // with nothing at all. How it plays is the caller's to say, every time.
-            if (settings.loop !== undefined) existing.loop(settings.loop);
-            if (settings.volume !== undefined) existing.volume(settings.volume);
-            if (settings.mute !== undefined) existing.mute(settings.mute);
-
-            existing.play();
-
-            return existing;
-        }
-
-        const soundSources = this.getSoundName(soundName);
-
-        if (!soundSources || soundSources.length === 0) {
-            if (this.settings.debug) {
-                console.warn(
-                    `Cannot create sound instance for "${soundName}": no valid sound sources found`,
-                );
-            }
-            return null;
-        }
-
-        const sound = new Howl({
-            src: soundSources,
-            preload: true,
-            autoplay: true,
-            ...settings,
-        });
-
-        this.sounds.set(soundName, sound);
-
-        return sound;
+        this.activeTrack = null;
     }
 
     private muteFX() {
@@ -505,14 +658,27 @@ export class Sounds {
         if (this.settings.musicMuted) this.muteMusic();
         else this.unmuteMusic();
 
-        this.musicSounds.forEach((sound) =>
-            sound.volume(this.settings.musicVolume * this.settings.musicLevel),
+        this.musicSounds.forEach((sound, name) =>
+            this.retune(sound, name, this.musicVolumeOf(name)),
         );
-        this.fxSounds.forEach((sound, name) => sound.volume(this.fxVolumeOf(name)));
+        this.fxSounds.forEach((sound, name) => this.retune(sound, name, this.fxVolumeOf(name)));
+    }
+
+    private retune(instance: Howl, name: string, volume: number) {
+        instance.volume(volume);
+        this.currentVolumes.set(name, volume);
     }
 
     private fxVolumeOf(sound: string): number {
-        return this.authoredFXVolume(sound) * this.settings.fxLevel;
+        return (
+            (this.playVolumes.get(sound) ?? this.authoredFXVolume(sound)) * this.settings.fxLevel
+        );
+    }
+
+    private musicVolumeOf(track: string): number {
+        return (
+            (this.playVolumes.get(track) ?? this.settings.musicVolume) * this.settings.musicLevel
+        );
     }
 
     mute() {
@@ -538,6 +704,57 @@ export class Sounds {
         });
 
         this.soundNames.set(name, [dataUrl]);
+    }
+
+    /**
+     * Points sounds at new files — a dev folder's object URLs — and swaps each in once it has
+     * loaded, so a half-written file a watcher caught mid-save never silences a working one. A
+     * loop that was playing restarts on the new file at the level it had: the old `Howl` is
+     * unloaded, and the event that started the loop may not come again this session. Resolves
+     * with the names that loaded.
+     */
+    replaceSources(entries: SoundSource[]): Promise<string[]> {
+        return Promise.all(
+            entries.map(
+                ({ name, src, format }) =>
+                    new Promise<string | null>((resolve) => {
+                        const next = new Howl({ src, format, preload: true, autoplay: false });
+
+                        next.once('load', () => {
+                            const previous = this.sounds.get(name);
+                            const music = this.musicSounds.has(name);
+                            // A loop still queued on a file that has not loaded counts as playing:
+                            // unloading that file drops the queued play.
+                            const relooping = previous !== undefined && this.loops.has(name);
+
+                            previous?.unload();
+                            this.soundNames.set(name, { src, format });
+                            this.sounds.set(name, next);
+                            this.failed.delete(name);
+                            if (music) this.musicSounds.set(name, next);
+                            else if (this.fxSounds.has(name)) this.fxSounds.set(name, next);
+
+                            if (relooping) {
+                                this.start(
+                                    name,
+                                    true,
+                                    music ? this.musicVolumeOf(name) : this.fxVolumeOf(name),
+                                    music ? this.settings.musicMuted : this.settings.fxMuted,
+                                );
+                            }
+
+                            resolve(name);
+                        });
+                        next.once('loaderror', (_id, error) => {
+                            if (this.settings.debug)
+                                console.warn(`🎶 Could not load "${name}"`, error);
+
+                            next.unload();
+                            resolve(null);
+                        });
+                    }),
+            ),
+        ).then((names) => names.filter((name): name is string => name !== null));
     }
 
     /** Register a callback to run once sounds are initialized. Fires immediately if already ready. */
@@ -579,7 +796,12 @@ export class Sounds {
         this.musicSounds.clear();
         this.lastFXPlayedAt.clear();
         this.soundNames.clear();
+        this.failed.clear();
+        this.playVolumes.clear();
+        this.currentVolumes.clear();
+        this.loops.clear();
         this.activeMusic = null;
+        this.activeTrack = null;
         this.onActivationCallbacks = [];
         this.onReadyCallbacks = [];
         this.initialized = false;
@@ -642,7 +864,7 @@ export class Sounds {
      * is read into `soundNames`, so preferring one over the other cannot pick a different file.
      */
     private resolveSoundKey(soundName: string): string | null {
-        const bundle = this.settings.prefix || 'sounds';
+        const bundle = this.bundleName();
 
         return (
             [`${bundle}/${soundName}`, soundName].find((key) => this.soundNames.has(key)) ?? null
@@ -670,7 +892,8 @@ export class Sounds {
         return Object.keys(variants).find((id) => variants[id].includes(sound)) ?? sound;
     }
 
-    private getSoundName(soundName: string): string[] {
+    /** The files Howler is to play for a sound, or null where the manifest has none. */
+    private sourceOf(soundName: string): { src: string[]; format?: string[] } | null {
         const key = this.resolveSoundKey(soundName);
         const soundData = key === null ? undefined : this.soundNames.get(key);
 
@@ -681,21 +904,22 @@ export class Sounds {
                     `Sound not found: "${soundName}". Available sounds: [${availableSounds}]`,
                 );
             }
-            return [];
+            return null;
         }
 
-        if (Array.isArray(soundData)) return soundData as string[];
+        if (Array.isArray(soundData)) return soundData.length ? { src: soundData } : null;
 
         if (typeof soundData === 'string') {
-            return [
-                `${this.settings.assetBase ?? 'assets'}/${this.settings.prefix ? this.settings.prefix + '/' : ''}sounds/${soundData}.ogg`,
-            ];
+            return {
+                src: [
+                    `${this.settings.assetBase ?? 'assets'}/${
+                        this.settings.prefix ? this.settings.prefix + '/' : ''
+                    }sounds/${soundData}.ogg`,
+                ],
+            };
         }
 
-        if (this.settings.debug) {
-            console.error(`Invalid sound data type for "${key}":`, soundData);
-        }
-        return [];
+        return soundData.src.length ? soundData : null;
     }
 }
 

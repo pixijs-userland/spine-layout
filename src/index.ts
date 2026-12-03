@@ -14,7 +14,14 @@ export {
 } from './engines/pixi8';
 export * from './core/config/types';
 export type SpineInstanceData<T extends EngineTypes = Pixi8Types> = CoreSpineInstanceData<T>;
-export { Sounds, sounds, type SoundSettings } from './core/controllers/Sounds.controller';
+export {
+    Sounds,
+    sounds,
+    type MusicOptions,
+    type PlayOptions,
+    type SoundSettings,
+    type SoundSource,
+} from './core/controllers/Sounds.controller';
 export { ParticlesController } from './core/controllers/Particles.controller';
 export {
     SpineLayoutCore,

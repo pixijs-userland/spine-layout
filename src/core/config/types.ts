@@ -85,6 +85,12 @@ export type SpineLayoutOptions = {
      */
     sounds?: SoundAdapter | false;
     /**
+     * The adapter is the game's, shared with its other layouts and its own sounds: the layout
+     * still hands it the manifest (`init`), but its `destroy` leaves the adapter alone instead of
+     * disposing every sound the game has loaded.
+     */
+    sharedSounds?: boolean;
+    /**
      * @deprecated `false` is `sounds: false`. `SpineLayoutCore` has no built-in player any more:
      * give it an adapter (the Howler one is in `./howler`).
      */
@@ -102,7 +108,8 @@ export type SpineLayoutOptions = {
 export interface SoundAdapter {
     /**
      * A layout was built from this manifest (`createInstancesFromManifest`): the sounds it lists
-     * may be preloaded. The layout that called it calls {@link dispose} when it is destroyed.
+     * may be preloaded. The layout that called it calls {@link dispose} when it is destroyed,
+     * unless it was told the adapter is shared (`sharedSounds`).
      */
     init?(manifest: ManifestLike): void;
     /** A `music` event: loop this track until another one replaces it. */
