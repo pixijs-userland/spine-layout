@@ -313,6 +313,14 @@ export interface DisplayPort<T extends EngineTypes> {
     removeFromParent(view: T['Container']): void;
     /** Holds a property at `value` whatever the engine writes to it each frame. */
     pin(view: T['Container'], property: 'alpha' | 'visible', value: number | boolean): void;
+    /**
+     * A container that draws the views moved into it with {@link drawIn} at its own place in the
+     * scene, while they keep their parents' transforms. Pixi 8's `RenderLayer`; engines without
+     * one leave both out, and the scene's `layer_` slots stay empty.
+     */
+    renderLayer?(label: string): T['Container'];
+    /** Draws `view` in `layer`'s place, or back in its parent's with no `layer`. */
+    drawIn?(view: T['Container'], layer?: T['Container']): void;
 
     readonly emptyTexture: T['Texture'];
     readonly whiteTexture: T['Texture'];

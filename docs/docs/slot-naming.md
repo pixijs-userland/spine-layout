@@ -10,12 +10,21 @@ The scene is assembled by scanning slot names. No code changes are needed when t
 | `spine_<id>`   | Attach the child spine with that ID into this slot                                                          |
 | `text_<key>`   | Create a text node here (configured via `settings/texts.json`); fires `<key>_change` when its value changes |
 | `button_<key>` | Create an invisible interactive sprite; fires `<key>_click/hover/...` events                                |
+| `layer_<name>` | A depth that `scene.moveToLayer()` draws a slot child at, wherever that child hangs (Pixi 8)                |
 
 Names also carry **modifiers** — suffixes that change what a bone or slot does:
 
 | Suffix           | On                                           | Effect                      |
 | ---------------- | -------------------------------------------- | --------------------------- |
 | `_followPointer` | a **bone**, or a slot (which moves its bone) | The bone tracks the pointer |
+
+## Layers
+
+A `layer_<name>` slot marks a depth in the scene, and `scene.moveToLayer(target, name)` draws a slot
+child there while it keeps following its own slot. A slot machine's reels are each a skeleton of
+their own, so no draw order inside one reel lifts a winning symbol over the reel beside it: a
+`layer_activeSymbols` slot in the reels skeleton, after the reels and before the paylines, does.
+The slot needs no attachment. Layers need Pixi 8; older engines warn once and leave them empty.
 
 ## Bones that follow the pointer
 

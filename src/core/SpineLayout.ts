@@ -467,6 +467,7 @@ export class SpineLayoutCore<T extends EngineTypes = EngineTypes> extends Layout
         this.#texts.loadSettings();
         this.#particles.loadSettings();
         this.#scene.attachBones(built);
+        this.#scene.attachLayers(built);
         this.#scene.attachTexts(built);
         this.#particles.attach(built);
         this.#scene.activateButtonBones(built);
@@ -685,6 +686,7 @@ export class SpineLayoutCore<T extends EngineTypes = EngineTypes> extends Layout
         this.#particles.loadSettings();
         this.#scene.attachBones();
         this.layoutChildren(rootID).forEach((spine) => this.view.addChild(spine));
+        this.#scene.attachLayers();
         this.#scene.attachTexts();
         this.#particles.attach();
         this.#scene.activateButtonBones();

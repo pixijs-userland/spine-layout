@@ -177,6 +177,7 @@ The scene is assembled by scanning slot names. No code changes are needed when t
 | `text_<key>`      | Create a text node here (configured via `settings/texts.json`)               |
 | `button_<key>`    | Create an invisible interactive sprite; fires `<key>_click/hover/...` events |
 | `particles_<key>` | Hang a particle emitter here (configured via `settings/particles.json`)      |
+| `layer_<name>`    | A depth that `scene.moveToLayer()` draws a slot child at (Pixi 8)            |
 
 A `button_<key>` slot answers the pointer over the art it shows at that moment: a region's quad
 (with its offset, rotation and scale), a mesh's hull or a bounding box's polygon, weighted ones
@@ -337,6 +338,25 @@ the same from an animation.
 
 Particles need an engine with a particles port. `pixi8` has none (there is no emitter for Pixi
 v8 yet): the layout warns once and every call is a no-op.
+
+---
+
+## Layers
+
+A `layer_<name>` slot marks a depth in the scene. `scene.moveToLayer()` draws what hangs in another
+slot — a nested spine, or a view hung with `addSlotChild` — at that depth while it keeps following
+its own slot, transform, alpha and visibility included. A slot machine's reels are each a skeleton
+of their own, so no draw order inside one reel lifts a winning symbol over the reel next to it; a
+`layer_activeSymbols` slot drawn after the reels does.
+
+```typescript
+layout.scene.hasLayer('activeSymbols');
+layout.scene.moveToLayer('symbol_2_reel_3', 'activeSymbols'); // false without that layer
+layout.scene.leaveLayer('symbol_2_reel_3'); // back at its slot's own depth
+```
+
+`clear()` and `reset()` put everything back first. Layers need Pixi 8 (its `RenderLayer`): on
+older engines a `layer_` slot is warned about once and stays empty.
 
 ---
 

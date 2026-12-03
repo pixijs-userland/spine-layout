@@ -8,6 +8,7 @@ describe('parcePointers', () => {
             text: 'text_',
             button: 'button_',
             particles: 'particles_',
+            layer: 'layer_',
         });
     });
 

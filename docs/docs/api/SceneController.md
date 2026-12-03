@@ -58,3 +58,33 @@ releaseSlotChildren(): { spineID: string; slotName: string; child: Container }[]
 ```
 
 Detaches every child `addSlotChild` added, without destroying any of them, and returns each with the spine and slot it hung on — what a rebuild hangs on the same slots of the new scene.
+
+---
+
+### moveToLayer
+
+```ts
+moveToLayer(target: string | Container, name: string): boolean
+```
+
+Draws a nested spine (by id) or an `addSlotChild` view at the depth of the `layer_<name>` slot, while it keeps following its own slot's transform, alpha and visibility. Returns `false`, moving nothing, when there is no such layer or the target hangs in no slot. Pixi 8 only.
+
+---
+
+### leaveLayer
+
+```ts
+leaveLayer(target: string | Container)
+```
+
+Puts what `moveToLayer` moved back at its own slot's depth. `clear()` does it for everything still moved.
+
+---
+
+### hasLayer
+
+```ts
+hasLayer(name: string): boolean
+```
+
+Whether the scene has a `layer_<name>` slot.
