@@ -135,12 +135,12 @@ describe('choosePixi', () => {
 
         const own = choosePixi(folder({ '4.2.43': 1 }), { pixi: 7, spine: { '4.2': '4.1' } });
         const prePassed = choosePixi(folder({ '4.1.24': 1 }), { pixi: 8, spine: { '4.1': '4.3' } });
-        const goosicorn = choosePixi(folder({ '4.2.43': 2 }), { spine: { '4.2': '4.3' } });
+        const pinnedUp = choosePixi(folder({ '4.2.43': 2 }), { spine: { '4.2': '4.3' } });
 
         expect(own.perFile[0]).toMatchObject({ runtimeMinor: '4.1', prePasses: [] });
         expect(prePassed.perFile[0]).toMatchObject({ runtimeMinor: '4.3', prePasses: [] });
-        expect(goosicorn).toMatchObject({ pixi: 8, reason: 'default' });
-        expect(runtimesOf(goosicorn)).toEqual(['4.3']);
+        expect(pinnedUp).toMatchObject({ pixi: 8, reason: 'default' });
+        expect(runtimesOf(pinnedUp)).toEqual(['4.3']);
     });
 
     it('names in a cross-read warning the constraint lists a scan kept of each JSON', () => {

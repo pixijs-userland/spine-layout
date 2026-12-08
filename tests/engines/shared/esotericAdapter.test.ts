@@ -73,7 +73,7 @@ describe('esotericAdapter', () => {
         });
     });
 
-    it("lets a pin have 4.3 read a 4.2 export, warning once, as goosicorn's games do", () => {
+    it("lets a pin have 4.3 read a 4.2 export, warning once, as a game pinned to 4.3 does", () => {
         const consoleWarn = quiet();
         const warn = vi.fn();
         const port = createCompositeSpinePort([adapterOf('4.2'), adapterOf('4.3')], {

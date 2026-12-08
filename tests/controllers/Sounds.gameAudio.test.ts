@@ -140,7 +140,7 @@ describe('Sounds – the bundle', () => {
 });
 
 describe('Sounds – a sound with only a path alias', () => {
-    // AssetPack drops a bare alias another asset also claims: big-hunt's `DL` music beside the
+    // AssetPack drops a bare alias another asset also claims: a game's `DL` music beside its
     // `DL` symbol spine keeps only its path aliases.
     const pathOnly = {
         bundles: [
