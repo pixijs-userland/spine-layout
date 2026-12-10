@@ -67,6 +67,21 @@
             "import": "./dist/howler.js",
             "types": "./dist/howler.d.ts"
         },
+        "./raw": {
+            "source": "./src/raw/index.ts",
+            "import": "./dist/raw/index.js",
+            "types": "./dist/raw/index.d.ts"
+        },
+        "./raw/browser": {
+            "source": "./src/raw/browser.ts",
+            "import": "./dist/raw/browser.js",
+            "types": "./dist/raw/browser.d.ts"
+        },
+        "./raw/node": {
+            "source": "./src/raw/node.ts",
+            "import": "./dist/raw/node.js",
+            "types": "./dist/raw/node.d.ts"
+        },
         "./assetpack": {
             "source": "./src/assetpack/index.ts",
             "import": "./dist/assetpack/index.js",

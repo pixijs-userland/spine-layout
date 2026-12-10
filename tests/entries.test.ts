@@ -45,4 +45,13 @@ describe('entries', () => {
     it.each(['index.ts', 'howler.ts'])('%s brings the built-in player', (entry) => {
         expect(reachable(entry).has('howler')).toBe(true);
     });
+
+    it.each(['raw/index.ts', 'raw/browser.ts'])('%s loads neither sharp nor Node', (entry) => {
+        const modules = [...reachable(entry)];
+        expect(modules.filter((module) => module === 'sharp' || module.startsWith('node:'))).toEqual([]);
+    });
+
+    it('raw/node.ts brings sharp', () => {
+        expect(reachable('raw/node.ts').has('sharp')).toBe(true);
+    });
 });

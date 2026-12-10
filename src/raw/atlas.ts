@@ -306,3 +306,39 @@ export function serializeLegacyAtlasPage(
 
     return `${lines.join('\n')}\n`;
 }
+
+/**
+ * The atlas text of one page, in the format Spine 4 writes (`bounds:`, `offsets:`). Spine 3.8
+ * and older read only {@link serializeLegacyAtlasPage}.
+ */
+export function serializeAtlasPage(
+    pageName: string,
+    width: number,
+    height: number,
+    rects: PlacedRegion[],
+): string {
+    const lines = [pageName, `size:${width},${height}`, 'filter:Linear,Linear'];
+
+    for (const rect of rects) {
+        // Region names are read as raw lines, so a colon would be parsed as a field.
+        if (rect.name.includes(':')) {
+            throw new Error(
+                `[spine-packer] Region name "${rect.name}" contains ':', which a Spine atlas cannot represent. Rename the image.`,
+            );
+        }
+
+        lines.push(rect.name, `bounds:${rect.x},${rect.y},${rect.width},${rect.height}`);
+
+        if (rect.trimmed) {
+            const offsetY = Math.max(0, rect.originalHeight - rect.trimTop - rect.height);
+
+            lines.push(
+                `offsets:${rect.trimLeft},${offsetY},${rect.originalWidth},${rect.originalHeight}`,
+            );
+        }
+
+        if (rect.rot) lines.push('rotate:90');
+    }
+
+    return `${lines.join('\n')}\n`;
+}
