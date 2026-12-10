@@ -1,4 +1,4 @@
-import { MaxRectsPacker } from 'maxrects-packer';
+import { MaxRectsBin } from 'maxrects-packer';
 
 export type SpineAtlasOptions = {
     maximumTextureSize?: number;
@@ -55,13 +55,19 @@ export function fitsAtlasPage(
 
 /**
  * Packs the regions into pages the way the build does, so the editor and the game agree on which
- * region shares a page with which. The regions go in sorted by name: `MaxRectsPacker` sorts by
- * size with a stable sort, so equal sizes keep the input order, and the order a folder lists its
- * files in differs between file systems.
+ * region shares a page with which. The regions go in sorted by name, then by longest edge with a
+ * stable sort, the order `MaxRectsPacker` packs in: equal sizes keep the name order, where the
+ * order a folder lists its files in differs between file systems.
  *
  * A region too large for a page gets one of its own, at its own size. `MaxRectsPacker` does that
  * only for regions larger than the page itself; one that fits the page but not inside the padding
  * along its edges it silently drops, and the skeleton then fails to find it in the atlas.
+ *
+ * The bins are filled the way `MaxRectsPacker` fills them, but made here. A bin grows to its
+ * furthest region edge plus `border`, and lets that reach its `maxWidth` plus the padding: with
+ * `border` the padding, a page came out up to the padding past `maximumTextureSize`. So each bin's
+ * limit is lowered by the padding once it is made. Its first free rectangle keeps the full size,
+ * so the largest region a page holds is unchanged.
  */
 export function layoutAtlas<R extends AtlasRegionSize>(
     regions: R[],
@@ -70,27 +76,48 @@ export function layoutAtlas<R extends AtlasRegionSize>(
     const opts = { ...SPINE_ATLAS_DEFAULTS, ...options };
     const sorted = [...regions].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     const placed = (region: R): PlacedRegion<R> => ({ ...region, x: 0, y: 0, rot: false });
-    const packer = new MaxRectsPacker<PlacedRegion<R>>(
-        opts.maximumTextureSize,
-        opts.maximumTextureSize,
-        opts.padding,
-        {
-            smart: true,
-            pot: opts.powerOfTwo,
-            border: opts.padding,
-            allowRotation: opts.allowRotation,
-        },
-    );
+    const longestEdge = (region: R) => Math.max(region.width, region.height);
+    const bins: MaxRectsBin<PlacedRegion<R>>[] = [];
+    const newBin = () => {
+        const bin = new MaxRectsBin<PlacedRegion<R>>(
+            opts.maximumTextureSize,
+            opts.maximumTextureSize,
+            opts.padding,
+            {
+                smart: true,
+                pot: opts.powerOfTwo,
+                square: false,
+                border: opts.padding,
+                allowRotation: opts.allowRotation,
+            },
+        );
+
+        bin.maxWidth -= opts.padding;
+        bin.maxHeight -= opts.padding;
+        return bin;
+    };
 
     // Plain objects, deliberately: `MaxRectsBin.place` assigns `rot` directly, and only a
     // `Rectangle` instance would swap width and height with it.
-    packer.addArray(sorted.filter((region) => fitsAtlasPage(region, opts)).map(placed));
+    const fitting = sorted
+        .filter((region) => fitsAtlasPage(region, opts))
+        .sort((a, b) => longestEdge(b) - longestEdge(a))
+        .map(placed);
+
+    for (const rect of fitting) {
+        if (bins.some((bin) => bin.add(rect) !== undefined)) continue;
+
+        const bin = newBin();
+
+        bin.add(rect);
+        bins.push(bin);
+    }
 
     const alone = sorted
         .filter((region) => !fitsAtlasPage(region, opts))
         .map((region) => ({ rects: [placed(region)] }));
 
-    return [...(packer.bins as { rects: PlacedRegion<R>[] }[]), ...alone];
+    return [...bins.map((bin) => ({ rects: bin.rects })), ...alone];
 }
 
 export function fitAtlasPage(

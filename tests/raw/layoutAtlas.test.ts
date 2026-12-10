@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { atlasPageRoom, layoutAtlas, type AtlasRegionSize } from '../../src/raw/atlas.js';
+import {
+    atlasPageRoom,
+    fitAtlasPage,
+    layoutAtlas,
+    type AtlasRegionSize,
+} from '../../src/raw/atlas.js';
 
 const region = (name: string, width: number, height: number): AtlasRegionSize => ({
     name,
@@ -60,4 +65,38 @@ describe('layoutAtlas', () => {
             'd',
         ]);
     });
+
+    it.each([
+        { padding: 2, allowRotation: false },
+        { padding: 8, allowRotation: false },
+        { padding: 2, allowRotation: true },
+        { padding: 8, allowRotation: true },
+    ])(
+        'never makes a page larger than maximumTextureSize ($padding px padding, rotation $allowRotation)',
+        (packing) => {
+            const options = { maximumTextureSize: 2048, allowTrim: true, ...packing };
+            // Uneven regions enough to fill several pages out to their edges, where a page used
+            // to come out up to the padding past the limit.
+            let seed = 1;
+            const next = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+            const regions = Array.from({ length: 400 }, (_, i) =>
+                region(
+                    `r${String(i).padStart(3, '0')}`,
+                    20 + Math.floor(next() * 300),
+                    20 + Math.floor(next() * 300),
+                ),
+            );
+            const pages = layoutAtlas(regions, options);
+
+            expect(pages.length).toBeGreaterThan(2);
+            expect(pageNames(pages).flat()).toHaveLength(regions.length);
+
+            for (const page of pages) {
+                const { width, height } = fitAtlasPage(page.rects, false, packing.padding);
+
+                expect(width).toBeLessThanOrEqual(2048);
+                expect(height).toBeLessThanOrEqual(2048);
+            }
+        },
+    );
 });
