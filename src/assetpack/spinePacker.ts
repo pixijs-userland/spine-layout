@@ -277,7 +277,6 @@ function isSkeletonFile(asset: Asset): boolean {
     );
 }
 
-/** Negative when `a` beats `b`, zero when tied, positive when `b` beats `a`. */
 function resolveImageFolder(asset: Asset): Asset | undefined {
     const folders = (asset.parent?.children ?? []).filter(
         (child) => child.isFolder && hasImages(child),
