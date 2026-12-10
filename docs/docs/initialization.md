@@ -44,4 +44,7 @@ await layout.createInstancesFromDataArray([
 ]);
 ```
 
-On PIXI v4, build the layout with `createPixi4Engine`; see [Engines](./engines.md#pixi-v4).
+To build these from a raw export (a skeleton JSON beside loose images, no atlas), see
+[Raw exports](./raw-exports.md#into-the-runtime).
+
+On PIXI v4, build the layout with `createPixi4Engine`; see [Engines](./engines.md#pixi-4).

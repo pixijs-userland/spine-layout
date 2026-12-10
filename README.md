@@ -134,10 +134,10 @@ rules, options and loading.
 
 ### Without a build: `@pixi/spine-layout/raw`
 
-The same matching and packing, for a raw export read at runtime (an editor, a game loading a
-folder) or by a build of your own. The module itself is pure; decoding and compositing come from
-a backend: `raw/browser` (`ImageBitmap`, `OffscreenCanvas`, works in a worker) or `raw/node`
-(sharp, kept out of browser bundles).
+The matching and packing the pipe is built on, for a raw export read at runtime (an editor, a
+game loading a folder, in a page or a worker) or by a build of your own. The module is pure;
+decoding and drawing come from a backend: `raw/browser` (`ImageBitmap`, `OffscreenCanvas`) or
+`raw/node` (sharp, a separate entry so browsers never import it).
 
 ```ts
 import { findRawSpines, loadRawSpine, type RawFile } from '@pixi/spine-layout/raw';
@@ -149,32 +149,33 @@ for (const unit of findRawSpines(files)) {
     const { skeleton, report, atlas } = await loadRawSpine(unit, files, browserBackend);
 
     if (report.missing.length) console.warn(unit.name, 'has no image for', report.missing);
-    // atlas.text is libgdx atlas text; atlas.pages[i].page is the drawn page (an OffscreenCanvas here)
+    // atlas.text is the atlas text; atlas.pages[i].page is the drawn page (an OffscreenCanvas here)
 }
 ```
 
-A sequence attachment asks for each of its frames (`frame_` with `digits: 2` is `frame_01`, …).
-Regions no image supplies, two images for one region, and images too large for a page (packed on
-a page of their own) are reported, not thrown. `matchRegions` and `packRawAtlas` are the two
-halves for a caller that caches between them; options default to the AssetPack pipe's
-(`maximumTextureSize: 2048`, `padding: 2`, trimming on, never for meshes).
+- `findRawSpines(files)` finds every `.json` without an `.atlas` beside it and its image folder
+  (one named after the skeleton, its plural, or a shared `img/`, `images/`, `pictures/`).
+  Filtering out dot or `{ignore}` folders is the caller's job.
+- `matchRegions(unit, skeleton, files)` matches images to the regions of `region`, `mesh` and
+  `linkedmesh` attachments, without decoding anything. A `sequence` asks for each frame, as
+  Spine's `Sequence.getPath` names them (`hooded_dagger/frame_` with `digits: 2` is
+  `hooded_dagger/frame_01`, …). Leading folders are dropped one at a time until the path is a
+  region, never past a sibling skeleton's folder. Missing regions, two images for one region and
+  unclaimed images are reported, not thrown.
+- `packRawAtlas(name, matches, backend, options)` trims, lays out and draws the pages, and writes
+  the atlas (`layoutRawAtlas`, `renderRawAtlas` and `releaseRawAtlas` separately). The same input
+  gives the same atlas on any backend. Options, with the pipe's defaults: `maximumTextureSize`
+  (2048; no page exceeds it but the page of one oversized image, listed in `atlas.oversized`),
+  `padding` (2), `allowTrim` (never for meshes), `allowRotation`, `powerOfTwo`, `evenSize` (page
+  sides rounded up to even, so a halved page keeps the size its atlas says), `alphaThreshold`,
+  `atlasFormat` (`modern` or `legacy`), `pageName` (`name.png`, `name-1.png`, …).
+- `trimCache` keeps trim boxes between packs, so an unchanged image's pixels are not read again:
+  `{ get(key), set(key, box) }`, keyed by `rawTrimKey(file, alphaThreshold)`
+  (`path|size|stamp|alphaThreshold`); `undefined` is a miss, `null` an image packed whole, and a
+  cache that throws is a miss.
 
-Trimming reads every image's pixels, which is most of the time a large skin takes to pack. A
-`trimCache` option keeps the trim boxes between packs, so an unchanged image is decoded (it is still
-drawn) but not read again:
-
-```ts
-const boxes = new Map<string, ImageBox | null>(); // or IndexedDB, a file, …
-
-await loadRawSpine(unit, files, browserBackend, {
-    trimCache: { get: (key) => boxes.get(key), set: (key, box) => void boxes.set(key, box) },
-});
-```
-
-`get` may return a promise; `undefined` is a miss, `null` an image packed whole. The key is
-`rawTrimKey(file, alphaThreshold)`, `path|size|stamp|alphaThreshold`, so a new `stamp` is a miss.
-Meshes and packs with trimming off never ask it. A cache that throws, rejects or holds a box outside
-the image is treated as a miss, and a pack is the same with or without one.
+The [Raw exports guide](https://userland.pixijs.io/spine-layout/raw-exports) covers every rule
+and option, backends of your own, and end-to-end examples for the browser and Node.
 
 ---
 

@@ -6,6 +6,7 @@ const sidebars: SidebarsConfig = {
         'installation',
         'initialization',
         'atlas-packing',
+        'raw-exports',
         'engines',
         'slot-naming',
         'animation-system',

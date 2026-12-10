@@ -29,6 +29,10 @@ for the build.
 A runnable copy of everything on this page is in
 [`examples/assetpack`](https://github.com/pixijs-userland/spine-layout/tree/main/examples/assetpack).
 
+The pipe is a thin caller of [`@pixi/spine-layout/raw`](./raw-exports.md), which does the matching
+and packing. A game or tool that packs at load time, or a build that is not AssetPack, uses that
+module directly and gets the same atlases.
+
 ## Exporting from Spine
 
 Export each skeleton as **JSON** with **texture packing turned off**. Spine then writes
@@ -234,8 +238,9 @@ shortcut alias, `texts.json`, with no code.
 
 ## How the images are found
 
-These rules are the ones Spine View and Magic Editor use to show the same raw export, so the
-packed game and the viewer cannot disagree about the art.
+These are the rules of [`@pixi/spine-layout/raw`](./raw-exports.md#matching-images-to-regions),
+which the pipe packs through.
+
 
 **The image folder.** A skeleton takes its images from the first folder beside it that matches:
 
@@ -246,10 +251,21 @@ packed game and the viewer cannot disagree about the art.
 
 Folders can be nested to any depth. The rules apply in whichever folder the skeleton sits.
 
-**The region names.** A region is the image's path inside that folder, without the extension
-(`hero/eyes/blink.png` is `eyes/blink`). It can also be the bare file name, when the skeleton
-refers to the image that way. Spine's own packer can flatten folders, so a skeleton can ask for
-`blink`.
+**The region names.** An image's path inside that folder, without the extension, is matched to the
+regions the skeleton asks for. If it is not one of them, leading folders are dropped one at a
+time until it is: in `img/`, `hero/eyes/blink.png` supplies `hero/eyes/blink`, `eyes/blink` or
+`blink`, the first of them the skeleton asks for. Dropping never steps over a folder named after
+another skeleton that shares the image folder, so `img/heroBlue/torso.png` is `heroBlue`'s torso
+and not `hero`'s.
+
+**Sequences.** An attachment with a `sequence` asks for each of its frames, named as Spine names
+them: `hooded_dagger/frame_` with `count: 41, digits: 2` asks for `hooded_dagger/frame_01` …
+`hooded_dagger/frame_41`. An image named with a trailing `_<n>` (`wing_00.png`) also matches a
+region asked for without it (`wing`), under its own name.
+
+**Two images for one region.** The one in a folder named after the skeleton wins, then the one
+with fewer folders in front of the region name. That choice is reported as a warning. Two that
+still tie are a naming mistake: the first by path is packed, and it is reported as an error.
 
 **Only what is used is packed.** The packer reads each skeleton's attachments and packs the regions
 they reference, nothing else. A shared `img/` folder therefore does not put every texture of the
@@ -258,7 +274,9 @@ per-skeleton Spine export would do.
 
 **One atlas per skeleton.** The layout pairs `<id>.json`, `<id>.atlas` and `<id>.png`, so each
 skeleton gets its own atlas, normally on a single page. A skeleton too large for one page
-produces a warning; raise `maximumTextureSize` or split the skeleton.
+produces a warning; raise `maximumTextureSize` or split the skeleton. No page is larger than
+`maximumTextureSize`, except the page of a single image too large for any page, which gets one of
+its own at its own size.
 
 **No images, no atlas.** A skeleton that attaches no image, such as one that only places and
 drives other spines, is written as the JSON alone, the way Spine exports it. The layout reads it
@@ -284,9 +302,14 @@ out as well.
 | `spineAtlas.allowRotation`          | `false`          | Lets the packer turn regions 90° to fit more on a page.                            |
 | `spineAtlas.powerOfTwo`             | `false`          | Rounds page sizes up to a power of two.                                            |
 | `spineAtlas.alphaThreshold`         | `0`              | Alpha at or below which a border pixel counts as transparent when trimming.        |
+| `spineAtlas.evenSize`               | `false`          | Rounds page sizes up to even, so a halved page matches its halved atlas.           |
 | `resolutionOptions.resolutions`     | `{ default: 1 }` | The resolutions to pack, the same shape as `mipmap`'s. Each gets its own atlas.    |
 | `resolutionOptions.fixedResolution` | `'default'`      | The only resolution packed for a skeleton tagged `{fix}`.                          |
 | `resolutionOptions.template`        | `'@%%x'`         | The suffix that names a resolution in the file names, as Pixi's resolver reads it. |
+
+The `spineAtlas` options are `@pixi/spine-layout/raw`'s packing options, passed through; the
+[Raw exports](./raw-exports.md#options) page explains each. The pipe always writes Spine 4's
+atlas format with the default page names (`hero.png`, `hero-1.png`, …).
 
 Smaller resolutions reuse the full-size layout with every coordinate scaled. Each region is
 resized on its own rather than by shrinking the finished page, so neighbouring regions do not
@@ -309,8 +332,8 @@ to an existing project.
 
 The packer reports through AssetPack's logger, and `strict` builds stop on its errors:
 
-- **references regions with no image.** An attachment names an image that is not in the
-  skeleton's folder. Spine View shows the same attachment as missing.
+- **references regions with no image.** An attachment, or a frame of a sequence, names an image
+  that is not in the skeleton's folder. Spine View shows the same attachment as missing.
 - **also matches … packing … instead.** Two images answer to one region and the packer chose
   one by its rules. Rename one if the choice was not intended.
 - **is claimed by two images.** Two images match equally well, so only the first is packed.
