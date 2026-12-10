@@ -19,6 +19,25 @@ const IMAGE_ATTACHMENT_TYPES = ['region', 'mesh', 'linkedmesh'];
 
 const MESH_ATTACHMENT_TYPES = ['mesh', 'linkedmesh'];
 
+/** An attachment's `sequence` as Spine exports it; `start` and `digits` are left out at their defaults. */
+type SequenceJson = { count?: number; start?: number; digits?: number };
+
+/**
+ * The regions an attachment draws: its path, or for a sequence the path of every frame, as
+ * Spine's `Sequence.getPath` writes them (`frame_` with `digits: 2` is `frame_01`, `frame_02`, …).
+ * The runtime then looks up the frames only, never the path they share.
+ */
+export function sequencePaths(path: string, sequence?: SequenceJson): string[] {
+    if (!sequence) return [path];
+
+    const { count = 0, start = 1, digits = 0 } = sequence;
+
+    return Array.from(
+        { length: count },
+        (_, index) => path + String(start + index).padStart(digits, '0'),
+    );
+}
+
 export function collectSkeletonRegions(skeleton: unknown): SkeletonRegions {
     const { bones, skins } = (skeleton ?? {}) as { bones?: unknown; skins?: unknown };
     const skinAttachments: unknown[] = Array.isArray(skins)
@@ -39,17 +58,23 @@ export function collectSkeletonRegions(skeleton: unknown): SkeletonRegions {
                     type?: string;
                     path?: string;
                     name?: string;
+                    sequence?: SequenceJson;
                 };
 
                 const type = attachment.type ?? 'region';
 
                 if (!IMAGE_ATTACHMENT_TYPES.includes(type)) continue;
 
-                const name = attachment.path ?? attachment.name ?? key;
+                const mesh = MESH_ATTACHMENT_TYPES.includes(type);
 
-                names.add(name);
+                for (const name of sequencePaths(
+                    attachment.path ?? attachment.name ?? key,
+                    attachment.sequence,
+                )) {
+                    names.add(name);
 
-                if (MESH_ATTACHMENT_TYPES.includes(type)) meshNames.add(name);
+                    if (mesh) meshNames.add(name);
+                }
             }
         }
     }
