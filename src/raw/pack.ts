@@ -188,7 +188,12 @@ export async function renderRawAtlas<Image, Page>(
     for (const [index, bin] of layout.bins.entries()) {
         const placed = await Promise.all(bin.rects.map((rect) => scaleRect(rect, scale, backend)));
         const rects = placed.map(({ rect }) => rect);
-        const { width, height } = fitAtlasPage(rects, layout.options.powerOfTwo, padding);
+        const { width, height } = fitAtlasPage(
+            rects,
+            layout.options.powerOfTwo,
+            padding,
+            layout.options.evenSize,
+        );
         const page = await backend.compose(
             width,
             height,

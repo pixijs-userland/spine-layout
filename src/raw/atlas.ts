@@ -7,6 +7,14 @@ export type SpineAtlasOptions = {
     allowRotation?: boolean;
     powerOfTwo?: boolean;
     alphaThreshold?: number;
+    /**
+     * Rounds every page's width and height up to an even number, so a mipmap that halves the page
+     * gives an image and an atlas `size:` line of one size: an odd side rounds one way in the image
+     * and the other in the atlas. Regions keep their places, and a page still never exceeds
+     * `maximumTextureSize`: an odd limit is lowered to the even number below it. `powerOfTwo` pages
+     * are already even (but for a side of 1). Default `false`.
+     */
+    evenSize?: boolean;
 };
 
 export const SPINE_ATLAS_DEFAULTS = {
@@ -16,6 +24,7 @@ export const SPINE_ATLAS_DEFAULTS = {
     allowRotation: false,
     powerOfTwo: false,
     alphaThreshold: 0,
+    evenSize: false,
 } satisfies Required<SpineAtlasOptions>;
 
 export type AtlasRegionSize = {
@@ -39,9 +48,14 @@ export type TrimBox = { left: number; top: number; width: number; height: number
 
 /** The largest region a page holds: the page less the padding kept along each of its edges. */
 export function atlasPageRoom(options: SpineAtlasOptions = {}): number {
-    const { maximumTextureSize, padding } = { ...SPINE_ATLAS_DEFAULTS, ...options };
+    const opts = { ...SPINE_ATLAS_DEFAULTS, ...options };
 
-    return maximumTextureSize - 2 * padding;
+    return atlasPageLimit(opts) - 2 * opts.padding;
+}
+
+/** The largest page side: `maximumTextureSize`, lowered to an even number with `evenSize`. */
+function atlasPageLimit({ maximumTextureSize, evenSize }: Required<SpineAtlasOptions>): number {
+    return evenSize ? maximumTextureSize - (maximumTextureSize % 2) : maximumTextureSize;
 }
 
 export function fitsAtlasPage(
@@ -78,19 +92,15 @@ export function layoutAtlas<R extends AtlasRegionSize>(
     const placed = (region: R): PlacedRegion<R> => ({ ...region, x: 0, y: 0, rot: false });
     const longestEdge = (region: R) => Math.max(region.width, region.height);
     const bins: MaxRectsBin<PlacedRegion<R>>[] = [];
+    const limit = atlasPageLimit(opts);
     const newBin = () => {
-        const bin = new MaxRectsBin<PlacedRegion<R>>(
-            opts.maximumTextureSize,
-            opts.maximumTextureSize,
-            opts.padding,
-            {
-                smart: true,
-                pot: opts.powerOfTwo,
-                square: false,
-                border: opts.padding,
-                allowRotation: opts.allowRotation,
-            },
-        );
+        const bin = new MaxRectsBin<PlacedRegion<R>>(limit, limit, opts.padding, {
+            smart: true,
+            pot: opts.powerOfTwo,
+            square: false,
+            border: opts.padding,
+            allowRotation: opts.allowRotation,
+        });
 
         bin.maxWidth -= opts.padding;
         bin.maxHeight -= opts.padding;
@@ -120,10 +130,15 @@ export function layoutAtlas<R extends AtlasRegionSize>(
     return [...bins.map((bin) => ({ rects: bin.rects })), ...alone];
 }
 
+/**
+ * The size of a page: its furthest region edge plus `padding`, then a power of two with
+ * `powerOfTwo`, then rounded up to even with `evenSize`.
+ */
 export function fitAtlasPage(
     rects: PlacedRegion[],
     powerOfTwo: boolean,
     padding: number,
+    evenSize = false,
 ): { width: number; height: number } {
     let width = 0;
     let height = 0;
@@ -136,9 +151,17 @@ export function fitAtlasPage(
     width += padding;
     height += padding;
 
-    return powerOfTwo
-        ? { width: nearestPowerOfTwo(width), height: nearestPowerOfTwo(height) }
-        : { width, height };
+    if (powerOfTwo) {
+        width = nearestPowerOfTwo(width);
+        height = nearestPowerOfTwo(height);
+    }
+
+    if (evenSize) {
+        width += width % 2;
+        height += height % 2;
+    }
+
+    return { width, height };
 }
 
 function nearestPowerOfTwo(value: number): number {

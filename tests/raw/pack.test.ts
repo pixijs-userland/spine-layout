@@ -8,6 +8,7 @@ import {
     matchRegions,
     packRawAtlas,
     rawTrimKey,
+    releaseRawAtlas,
     renderRawAtlas,
     type ImageBackend,
     type ImageBox,
@@ -28,18 +29,25 @@ async function matchesOf(folder: string, name: string): Promise<RegionMatch[]> {
 }
 
 /** Every unit of every fixture, loaded with `backend`: atlas text by `folder/unit`. */
-async function loadAll<Page>(backend: Parameters<typeof loadRawSpine<unknown, Page>>[2]) {
-    const out: Record<string, { text: string; pages: Page[] }> = {};
+async function loadAll<Page>(
+    backend: Parameters<typeof loadRawSpine<unknown, Page>>[2],
+    options: Parameters<typeof loadRawSpine>[3] = {},
+) {
+    const out: Record<
+        string,
+        { text: string; pages: Page[]; sizes: { width: number; height: number }[] }
+    > = {};
 
     for (const folder of FOLDERS) {
         const files = fixtureFiles(folder);
 
         for (const unit of findRawSpines(files)) {
-            const { atlas } = await loadRawSpine(unit, files, backend);
+            const { atlas } = await loadRawSpine(unit, files, backend, options);
 
             out[`${folder}/${unit.skeleton.path}`] = {
                 text: atlas.text,
                 pages: atlas.pages.map((page) => page.page),
+                sizes: atlas.pages.map(({ width, height }) => ({ width, height })),
             };
         }
     }
@@ -370,6 +378,65 @@ describe('trimCache', () => {
     });
 });
 
+describe('evenSize', () => {
+    /** Each page's `size:` line, in order. */
+    const sizeLines = (text: string) =>
+        [...text.matchAll(/^size:(\d+),(\d+)$/gm)].map(([, width, height]) => ({
+            width: Number(width),
+            height: Number(height),
+        }));
+    const odd = (size: { width: number; height: number }) =>
+        (size.width % 2) + (size.height % 2) > 0;
+
+    it('rounds every page side up to even, and changes nothing without it', async () => {
+        // Padding 3 leaves odd page sides in the fixtures, the oversized page among them.
+        const plain = await loadAll(nodeBackend, { padding: 3 });
+        const even = await loadAll(nodeBackend, { padding: 3, evenSize: true });
+        const unset = await loadAll(nodeBackend, { padding: 3, evenSize: false });
+
+        expect(Object.values(plain).some(({ sizes }) => sizes.some(odd))).toBe(true);
+        expect(Object.keys(even)).toEqual(Object.keys(plain));
+
+        for (const key of Object.keys(plain)) {
+            expect(unset[key].text, key).toBe(plain[key].text);
+            expect(even[key].sizes.some(odd), key).toBe(false);
+            expect(sizeLines(even[key].text), key).toEqual(even[key].sizes);
+
+            for (const [index, size] of even[key].sizes.entries()) {
+                const before = plain[key].sizes[index];
+                const { width, height } = await sharp(even[key].pages[index]).metadata();
+
+                expect({ width, height }, key).toEqual(size);
+                expect(size.width - before.width, key).toBe(before.width % 2);
+                expect(size.height - before.height, key).toBe(before.height % 2);
+            }
+
+            // Regions keep their places: only the page `size:` lines differ.
+            const strip = (text: string) => text.replace(/^size:.*$/gm, '');
+
+            expect(strip(even[key].text), key).toBe(strip(plain[key].text));
+        }
+    });
+
+    it('rounds the pages of a smaller scale too', async () => {
+        const matches = await matchesOf('sequence', 'bg');
+        const layout = await layoutRawAtlas(matches, nodeBackend, { padding: 3, evenSize: true });
+
+        try {
+            for (const scale of [1, 0.7, 0.5]) {
+                const { text, pages } = await renderRawAtlas('bg', layout, nodeBackend, { scale });
+
+                expect(pages.some(odd)).toBe(false);
+                expect(sizeLines(text)).toEqual(
+                    pages.map(({ width, height }) => ({ width, height })),
+                );
+            }
+        } finally {
+            releaseRawAtlas(layout, nodeBackend);
+        }
+    });
+});
+
 describe('browser backend', () => {
     async function browserBackendOnFakes() {
         const fakes = fakeCanvasGlobals();
@@ -382,27 +449,32 @@ describe('browser backend', () => {
         return { browserBackend, fakes };
     }
 
-    it('writes the atlas text the Node backend writes, and draws the same pages', async () => {
-        const { browserBackend, fakes } = await browserBackendOnFakes();
-        const browser = await loadAll(browserBackend as never);
-        const node = await loadAll(nodeBackend);
+    it.each([{}, { evenSize: true, padding: 3 }])(
+        'writes the atlas text the Node backend writes, and draws the same pages (%o)',
+        async (options) => {
+            const { browserBackend, fakes } = await browserBackendOnFakes();
+            const browser = await loadAll(browserBackend as never, options);
+            const node = await loadAll(nodeBackend, options);
 
-        for (const key of Object.keys(node)) {
-            expect(browser[key].text, key).toBe(node[key].text);
+            for (const key of Object.keys(node)) {
+                expect(browser[key].text, key).toBe(node[key].text);
 
-            for (const [index, png] of node[key].pages.entries()) {
-                const canvas = browser[key].pages[index] as unknown as { data: Uint8ClampedArray };
+                for (const [index, png] of node[key].pages.entries()) {
+                    const canvas = browser[key].pages[index] as unknown as {
+                        data: Uint8ClampedArray;
+                    };
 
-                expect(
-                    Buffer.from(canvas.data).equals(Buffer.from((await pngPixels(png)).data)),
-                    key,
-                ).toBe(true);
+                    expect(
+                        Buffer.from(canvas.data).equals(Buffer.from((await pngPixels(png)).data)),
+                        key,
+                    ).toBe(true);
+                }
             }
-        }
 
-        // Every decoded image is closed once its pages are drawn.
-        expect(fakes.decoded.every((bitmap) => bitmap.closed)).toBe(true);
-    });
+            // Every decoded image is closed once its pages are drawn.
+            expect(fakes.decoded.every((bitmap) => bitmap.closed)).toBe(true);
+        },
+    );
 
     it('turns a rotated region the way sharp does', async () => {
         const { browserBackend } = await browserBackendOnFakes();
