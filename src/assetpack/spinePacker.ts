@@ -7,8 +7,8 @@ import {
     path,
     stripTags,
 } from '@assetpack/core';
-import { compareRegionClaimRank, regionClaimRank } from '../raw/atlas.js';
-import { collectSkeletonRegions, matchRegionName, pickImageFolderName } from '../raw/regions.js';
+import { matchRegions, type RawFile, type RawSpineUnit } from '../raw/match.js';
+import { collectSkeletonRegions, pickImageFolderName } from '../raw/regions.js';
 import { packSpineAtlas, type SpineAtlasOptions, type SpineAtlasScale } from './packSpineAtlas.js';
 
 export const SPINE_PACKER_NAME = 'spine-packer';
@@ -147,82 +147,61 @@ export function spinePacker(options: SpinePackerOptions = {}): AssetPipe<SpinePa
                 return [skeletonAsset];
             }
 
-            const inputs: { name: string; contents: Buffer; allowTrim?: boolean }[] = [];
-            const claimedBy = new Map<string, { sourcePath: string; rank: [boolean, number] }>();
-            const otherSkeletons = new Set(
-                claimants(imageFolder)
+            const folderName = stripTags(imageFolder.filename);
+            const images = collectImages(imageFolder);
+            const files: RawFile[] = images.map((image) => ({
+                path: `${folderName}/${image.sourcePath}`,
+                size: image.asset.buffer.length,
+                stamp: '',
+                read: async () => image.asset.buffer,
+            }));
+            const buffers = new Map(files.map((file, index) => [file, images[index].asset.buffer]));
+            const unit: RawSpineUnit = {
+                name,
+                skeleton: {
+                    path: `${name}.json`,
+                    size: 0,
+                    stamp: '',
+                    read: async () => asset.buffer,
+                },
+                imageFolder: folderName,
+                siblings: claimants(imageFolder)
                     .map((sibling) => stripTags(path.trimExt(sibling.filename)))
                     .filter((sibling) => sibling !== name),
-            );
+            };
+            const report = matchRegions(unit, skeleton, files, {
+                imageExtensions: IMAGE_EXTENSIONS,
+            });
+            const shown = (file: string) => file.slice(folderName.length + 1);
 
-            // By path, so two images of one rank resolve the same way on every file system and
-            // in the editor.
-            const images = collectImages(imageFolder).sort((a, b) =>
-                a.sourcePath < b.sourcePath ? -1 : a.sourcePath > b.sourcePath ? 1 : 0,
-            );
-
-            for (const image of images) {
-                const regionName = matchRegionName(image.regionPath, regions.names, otherSkeletons);
-
-                if (!regionName) continue;
-
-                // Two things can make one image the right one over another that also matches:
-                // sitting in a folder named after this very skeleton — the same convention that
-                // gives `hero/` and `heroBlue/` their own art out of a folder both share — beats
-                // one that does not, and among two either-way, fewer folders guessed away (a
-                // shorter walk to the region's own name) beats a longer one. Lower ranks first.
-                const rank = regionClaimRank(name, image.regionPath, regionName);
-                const claim = claimedBy.get(regionName);
-                const comparison = claim && compareRegionClaimRank(claim.rank, rank);
-
-                if (claim !== undefined && comparison! <= 0) {
-                    if (comparison === 0) {
-                        // Same rank, same region: there is no way in to prefer, so packing both
-                        // would put two blocks of one name in the atlas and only ever draw one.
-                        // Keep the first and say which was dropped — reported through `error` so
-                        // a `strict` build stops on it.
-                        BuildReporter.error(
-                            `[spine-packer] "${name}" region "${regionName}" is claimed by two images in ${stripTags(imageFolder.filename)}/: ${claim.sourcePath} and ${image.sourcePath}. Packing ${claim.sourcePath}, ignoring ${image.sourcePath} — rename or remove one.`,
-                        );
-                    } else {
-                        // Different rank: the tie-break above picked a winner, but two images
-                        // genuinely answered to the same region — an image meant for a different
-                        // skeleton was still a legal candidate here. That is only quiet by rank,
-                        // not by design, so it is worth a build a maintainer actually reads.
-                        BuildReporter.warn(
-                            `[spine-packer] "${name}" region "${regionName}" also matches ${image.sourcePath} in ${stripTags(imageFolder.filename)}/; packing ${claim.sourcePath} instead. If that is not deliberate, rename one.`,
-                        );
-                    }
-
-                    continue;
-                }
-
-                if (claim !== undefined) {
+            for (const { region, kept, dropped, tie } of report.duplicates) {
+                if (tie) {
+                    // Same rank, same region: there is no way in to prefer, so packing both would
+                    // put two blocks of one name in the atlas and only ever draw one. Reported
+                    // through `error` so a `strict` build stops on it.
+                    BuildReporter.error(
+                        `[spine-packer] "${name}" region "${region}" is claimed by two images in ${folderName}/: ${shown(kept)} and ${shown(dropped)}. Packing ${shown(kept)}, ignoring ${shown(dropped)} — rename or remove one.`,
+                    );
+                } else {
+                    // The rank picked a winner, but an image meant for a different skeleton was
+                    // still a legal candidate here: quiet by rank, not by design.
                     BuildReporter.warn(
-                        `[spine-packer] "${name}" region "${regionName}" also matches ${claim.sourcePath} in ${stripTags(imageFolder.filename)}/; packing ${image.sourcePath} instead. If that is not deliberate, rename one.`,
-                    );
-
-                    inputs.splice(
-                        inputs.findIndex((input) => input.name === regionName),
-                        1,
+                        `[spine-packer] "${name}" region "${region}" also matches ${shown(dropped)} in ${folderName}/; packing ${shown(kept)} instead. If that is not deliberate, rename one.`,
                     );
                 }
-
-                claimedBy.set(regionName, { sourcePath: image.sourcePath, rank });
-                inputs.push({
-                    name: regionName,
-                    contents: image.asset.buffer,
-                    ...(regions.meshNames.has(regionName) ? { allowTrim: false } : {}),
-                });
             }
 
-            const missing = [...regions.names].filter((region) => !claimedBy.has(region));
-
-            if (missing.length > 0) {
+            if (report.missing.length > 0) {
                 BuildReporter.warn(
-                    `[spine-packer] "${name}" references regions with no image in ${stripTags(imageFolder.filename)}/: ${missing.join(', ')}`,
+                    `[spine-packer] "${name}" references regions with no image in ${folderName}/: ${report.missing.join(', ')}`,
                 );
             }
+
+            const inputs = report.matches.map((match) => ({
+                name: match.region,
+                contents: buffers.get(match.file)!,
+                ...(match.mesh ? { allowTrim: false } : {}),
+            }));
 
             const scales = resolutionScales(
                 transformOptions.resolutionOptions,
@@ -323,11 +302,8 @@ function hasImages(folder: Asset): boolean {
     );
 }
 
-function collectImages(
-    folder: Asset,
-    prefix = '',
-): { asset: Asset; regionPath: string; sourcePath: string }[] {
-    const images: { asset: Asset; regionPath: string; sourcePath: string }[] = [];
+function collectImages(folder: Asset, prefix = ''): { asset: Asset; sourcePath: string }[] {
+    const images: { asset: Asset; sourcePath: string }[] = [];
 
     for (const child of folder.children) {
         const name = stripTags(child.filename);
@@ -335,11 +311,8 @@ function collectImages(
         if (child.isFolder) {
             images.push(...collectImages(child, prefix ? `${prefix}/${name}` : name));
         } else if (IMAGE_EXTENSIONS.includes(child.extension.toLowerCase())) {
-            const stem = path.trimExt(name);
-
             images.push({
                 asset: child,
-                regionPath: prefix ? `${prefix}/${stem}` : stem,
                 sourcePath: prefix ? `${prefix}/${name}` : name,
             });
         }
