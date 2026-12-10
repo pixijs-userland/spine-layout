@@ -7,10 +7,13 @@ import {
     loadRawSpine,
     matchRegions,
     packRawAtlas,
+    rawTrimKey,
     renderRawAtlas,
     type ImageBackend,
+    type ImageBox,
     type RawFile,
     type RegionMatch,
+    type TrimCache,
 } from '../../src/raw/index.js';
 import { nodeBackend } from '../../src/raw/node.js';
 import { fakeCanvasGlobals, fixtureFiles, pngPixels, readJson } from './helpers.js';
@@ -214,6 +217,156 @@ describe('packRawAtlas', () => {
 
         expect(data.findSlot('char_hooded_dagger')).toBeTruthy();
         expect(new TextureAtlas(atlas.text).findRegion('hooded_dagger/frame_12')).toBeTruthy();
+    });
+});
+
+describe('trimCache', () => {
+    /** The Node backend, counting the images whose pixels it is asked for, by path. */
+    function countingBackend() {
+        const paths = new Map<unknown, string>();
+        const read: string[] = [];
+        const backend: typeof nodeBackend = {
+            ...nodeBackend,
+            async decode(bytes, path) {
+                const image = await nodeBackend.decode(bytes, path);
+
+                paths.set(image, path);
+                return image;
+            },
+            async pixels(image) {
+                read.push(paths.get(image)!);
+                return nodeBackend.pixels(image);
+            },
+        };
+
+        return { backend, read };
+    }
+
+    function mapCache() {
+        const boxes = new Map<string, ImageBox | null>();
+        const cache: TrimCache = {
+            get: async (key) => boxes.get(key),
+            set: (key, box) => void boxes.set(key, box),
+        };
+
+        return { boxes, cache };
+    }
+
+    const restamp = (matches: RegionMatch[], path: string) =>
+        matches.map((match) =>
+            match.file.path.endsWith(path)
+                ? { ...match, file: { ...match.file, stamp: `${match.file.stamp}+` } }
+                : match,
+        );
+
+    it('reads no pixels on a warm cache, and packs the same pages and text', async () => {
+        const matches = await matchesOf('flat', 'bg');
+        const plain = await packRawAtlas('bg', matches, nodeBackend);
+        const { boxes, cache } = mapCache();
+        const cold = countingBackend();
+        const first = await packRawAtlas('bg', matches, cold.backend, { trimCache: cache });
+        const warm = countingBackend();
+        const second = await packRawAtlas('bg', matches, warm.backend, { trimCache: cache });
+
+        expect(cold.read.length).toBeGreaterThan(0);
+        expect(boxes.size).toBe(cold.read.length);
+        expect(warm.read).toEqual([]);
+
+        for (const atlas of [first, second]) {
+            expect(atlas.text).toBe(plain.text);
+            expect(atlas.pages.map((page) => page.page)).toEqual(
+                plain.pages.map((page) => page.page),
+            );
+        }
+    });
+
+    it('keys a box by path, size, stamp and alpha threshold', async () => {
+        const matches = await matchesOf('flat', 'bg');
+        const { boxes, cache } = mapCache();
+
+        await layoutRawAtlas(matches, nodeBackend, { trimCache: cache });
+
+        const bg = matches.find((match) => match.region === 'bg')!.file;
+
+        expect(boxes.get(rawTrimKey(bg, 0))).toEqual({ x: 1, y: 1, width: 14, height: 8 });
+        expect(rawTrimKey(bg, 0)).toBe(`${bg.path}|${bg.size}|${bg.stamp}|0`);
+
+        const trimmed = boxes.size;
+        const other = countingBackend();
+
+        await layoutRawAtlas(matches, other.backend, { trimCache: cache, alphaThreshold: 1 });
+        expect(other.read).toHaveLength(trimmed);
+    });
+
+    it('reads an image again once its stamp changes', async () => {
+        const matches = await matchesOf('flat', 'bg');
+        const { cache } = mapCache();
+
+        await layoutRawAtlas(matches, nodeBackend, { trimCache: cache });
+
+        const { backend, read } = countingBackend();
+
+        await layoutRawAtlas(restamp(matches, '/bg.png'), backend, { trimCache: cache });
+        expect(read.map((path) => path.split('/').pop())).toEqual(['bg.png']);
+    });
+
+    it('packs as without a cache when the cache throws or rejects', async () => {
+        const matches = await matchesOf('flat', 'bg');
+        const plain = await packRawAtlas('bg', matches, nodeBackend);
+        const caches: TrimCache[] = [
+            {
+                get: () => {
+                    throw new Error('gone');
+                },
+                set: () => {
+                    throw new Error('gone');
+                },
+            },
+            {
+                get: () => Promise.reject(new Error('gone')),
+                set: () => Promise.reject(new Error('gone')),
+            },
+        ];
+
+        for (const trimCache of caches) {
+            const { backend, read } = countingBackend();
+            const atlas = await packRawAtlas('bg', matches, backend, { trimCache });
+
+            expect(atlas.text).toBe(plain.text);
+            expect(read.length).toBeGreaterThan(0);
+        }
+    });
+
+    it('ignores a cached box that does not fit the image', async () => {
+        const matches = await matchesOf('flat', 'bg');
+        const plain = await packRawAtlas('bg', matches, nodeBackend);
+        const trimCache: TrimCache = {
+            get: () => ({ x: 0, y: 0, width: 4096, height: 4096 }),
+            set: () => {},
+        };
+
+        expect((await packRawAtlas('bg', matches, nodeBackend, { trimCache })).text).toBe(
+            plain.text,
+        );
+    });
+
+    it('is never asked about a mesh, or with trimming off', async () => {
+        const matches = await matchesOf('flat', 'bg');
+        const asked: string[] = [];
+        const trimCache: TrimCache = {
+            get: (key) => void asked.push(key),
+            set: () => {},
+        };
+
+        expect(matches.some((match) => match.mesh)).toBe(true);
+        await layoutRawAtlas(matches, nodeBackend, { trimCache });
+        for (const match of matches.filter((m) => m.mesh)) {
+            expect(asked).not.toContain(rawTrimKey(match.file, 0));
+        }
+
+        asked.length = 0;
+        await layoutRawAtlas(matches, nodeBackend, { trimCache, allowTrim: false });
+        expect(asked).toEqual([]);
     });
 });
 

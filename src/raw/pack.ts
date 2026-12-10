@@ -14,7 +14,24 @@ import {
 } from './atlas.js';
 import type { RawFile, RegionMatch } from './match.js';
 
-export interface RawAtlasOptions extends SpineAtlasOptions {
+/**
+ * Where trim boxes outlive a pack, so an unchanged image is not read pixel by pixel again: that
+ * read, not the decode, is what a large skin spends its time on. Keys come from
+ * {@link rawTrimKey}. `get` answers `undefined` for a key it does not know, `null` for an image
+ * packed whole (nothing above the threshold, or nothing to trim). A cache that throws or rejects is
+ * a miss: packing never fails on it.
+ */
+export interface TrimCache {
+    get(key: string): Promise<ImageBox | null | undefined> | ImageBox | null | undefined;
+    set(key: string, box: ImageBox | null): void | Promise<void>;
+}
+
+export interface RawLayoutOptions extends SpineAtlasOptions {
+    /** Consulted for every image that is trimmed, never for a mesh or with trimming off. */
+    trimCache?: TrimCache;
+}
+
+export interface RawAtlasOptions extends RawLayoutOptions {
     /**
      * `modern` writes what Spine 4 writes (`bounds:`, `offsets:`); `legacy` what Spine 3.8 writes,
      * which every runtime reads, 4.x too. Default `modern`.
@@ -104,6 +121,13 @@ export interface RenderRawAtlasOptions extends Pick<RawAtlasOptions, 'atlasForma
     scale?: number;
 }
 
+/**
+ * The {@link TrimCache} key of an image: its path, size and stamp, which change with its bytes, and
+ * the alpha threshold the box was found under — `path|size|stamp|alphaThreshold`.
+ */
+export const rawTrimKey = (file: RawFile, alphaThreshold: number) =>
+    `${file.path}|${file.size}|${file.stamp}|${alphaThreshold}`;
+
 export const defaultPageName = (name: string, index: number) =>
     `${name}${index === 0 ? '' : `-${index}`}.png`;
 
@@ -114,11 +138,12 @@ export const defaultPageName = (name: string, index: number) =>
 export async function layoutRawAtlas<Image, Page>(
     matches: readonly RegionMatch[],
     backend: ImageBackend<Image, Page>,
-    options: SpineAtlasOptions = {},
+    options: RawLayoutOptions = {},
 ): Promise<RawAtlasLayout<Image>> {
-    const opts = { ...SPINE_ATLAS_DEFAULTS, ...options };
+    const { trimCache, ...atlasOptions } = options;
+    const opts = { ...SPINE_ATLAS_DEFAULTS, ...atlasOptions };
     const settled = await Promise.allSettled(
-        matches.map((match) => prepareRegion(match, backend, opts)),
+        matches.map((match) => prepareRegion(match, backend, opts, trimCache)),
     );
     const failed = settled.find((result) => result.status === 'rejected');
 
@@ -218,6 +243,7 @@ async function prepareRegion<Image, Page>(
     match: RegionMatch,
     backend: ImageBackend<Image, Page>,
     opts: Required<SpineAtlasOptions>,
+    cache: TrimCache | undefined,
 ): Promise<RawRegion<Image>> {
     const bytes = await match.file.read();
     let image: Image;
@@ -248,27 +274,74 @@ async function prepareRegion<Image, Page>(
     // Too small to trim to anything useful, and the trim of a 1–2px image is the image.
     if (match.mesh || !opts.allowTrim || width < 3 || height < 3) return whole;
 
-    let pixels: ArrayLike<number>;
+    const key = rawTrimKey(match.file, opts.alphaThreshold);
+    let box = cache ? await cachedTrim(cache, key, width, height) : undefined;
 
-    try {
-        pixels = await backend.pixels(image);
-    } catch (error) {
-        backend.release?.(image);
-        throw error;
+    if (box === undefined) {
+        let pixels: ArrayLike<number>;
+
+        try {
+            pixels = await backend.pixels(image);
+        } catch (error) {
+            backend.release?.(image);
+            throw error;
+        }
+
+        const found = findTrim(pixels, width, height, imageHasAlpha(bytes), opts.alphaThreshold);
+        const known =
+            !found || (found.width === width && found.height === height)
+                ? null
+                : { x: found.left, y: found.top, width: found.width, height: found.height };
+
+        // Not awaited: a slow cache must not hold the pack up.
+        if (cache) void quietly(() => cache.set(key, known));
+        box = known;
     }
 
-    const box = findTrim(pixels, width, height, imageHasAlpha(bytes), opts.alphaThreshold);
-
-    if (!box || (box.width === width && box.height === height)) return whole;
+    if (!box) return whole;
 
     return {
         ...whole,
         width: box.width,
         height: box.height,
-        trimLeft: box.left,
-        trimTop: box.top,
+        trimLeft: box.x,
+        trimTop: box.y,
         trimmed: true,
     };
+}
+
+/** A cached box, or `undefined` for a miss: unknown, unreadable, or not inside the image. */
+async function cachedTrim(
+    cache: TrimCache,
+    key: string,
+    width: number,
+    height: number,
+): Promise<ImageBox | null | undefined> {
+    const box = await quietly(() => cache.get(key));
+
+    if (box === null) return null;
+    if (!box) return undefined;
+
+    const inside =
+        [box.x, box.y, box.width, box.height].every(Number.isInteger) &&
+        box.x >= 0 &&
+        box.y >= 0 &&
+        box.width > 0 &&
+        box.height > 0 &&
+        box.x + box.width <= width &&
+        box.y + box.height <= height;
+
+    if (!inside) return undefined;
+
+    return box.width === width && box.height === height ? null : box;
+}
+
+async function quietly<T>(action: () => T | Promise<T>): Promise<T | undefined> {
+    try {
+        return await action();
+    } catch {
+        return undefined;
+    }
 }
 
 async function scaleRect<Image, Page>(

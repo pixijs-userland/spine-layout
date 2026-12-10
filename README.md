@@ -159,6 +159,23 @@ a page of their own) are reported, not thrown. `matchRegions` and `packRawAtlas`
 halves for a caller that caches between them; options default to the AssetPack pipe's
 (`maximumTextureSize: 2048`, `padding: 2`, trimming on, never for meshes).
 
+Trimming reads every image's pixels, which is most of the time a large skin takes to pack. A
+`trimCache` option keeps the trim boxes between packs, so an unchanged image is decoded (it is still
+drawn) but not read again:
+
+```ts
+const boxes = new Map<string, ImageBox | null>(); // or IndexedDB, a file, …
+
+await loadRawSpine(unit, files, browserBackend, {
+    trimCache: { get: (key) => boxes.get(key), set: (key, box) => void boxes.set(key, box) },
+});
+```
+
+`get` may return a promise; `undefined` is a miss, `null` an image packed whole. The key is
+`rawTrimKey(file, alphaThreshold)`, `path|size|stamp|alphaThreshold`, so a new `stamp` is a miss.
+Meshes and packs with trimming off never ask it. A cache that throws, rejects or holds a box outside
+the image is treated as a miss, and a pack is the same with or without one.
+
 ---
 
 ## Initialization
