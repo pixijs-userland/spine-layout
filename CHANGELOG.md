@@ -1,5 +1,34 @@
 # @pixi/spine-layout
 
+## 1.2.0
+
+### Minor Changes
+
+- 631880f: A `layer_<name>` slot marks a depth, and `scene.moveToLayer(target, name)` draws a nested spine or an `addSlotChild` view there while it keeps following its own slot; `scene.leaveLayer()` puts it back. It lifts a winning slot symbol over the reels beside it, which are skeletons of their own. Pixi 8 only (its `RenderLayer`). For custom engines: `DisplayPort.renderLayer` and `DisplayPort.drawIn`, both optional.
+- dde5439: `@pixi/spine-layout/raw` loads a raw Spine export (a skeleton JSON beside loose images, no packed `.atlas`) without a build: it matches images to the skeleton's regions and packs the atlas pages as it loads, the same way in the browser, a worker and Node.
+
+  - Entry points: `@pixi/spine-layout/raw` (`findRawSpines`, `matchRegions`, `packRawAtlas`, `loadRawSpine`, and `layoutRawAtlas` / `renderRawAtlas` / `releaseRawAtlas` for the steps apart), `@pixi/spine-layout/raw/browser` (`browserBackend`: `ImageBitmap` and `OffscreenCanvas`, worker-safe) and `@pixi/spine-layout/raw/node` (`nodeBackend`: sharp, never imported by a browser bundle). Any other `ImageBackend` can be plugged in.
+  - An attachment's `sequence` asks for each of its frames, named as Spine's `Sequence.getPath` names them (`frame_` with `digits: 2` is `frame_01`, `frame_02`, …), in the AssetPack pipe too.
+  - The AssetPack `spinePacker` pipe is now built on the module and packs as before.
+  - A page never exceeds `maximumTextureSize`; it could come out up to the padding larger. Only a single image too large for any page still gets a page of its own size, and `packRawAtlas` lists it in `oversized`.
+  - An optional `trimCache` keeps the trim boxes between packs, so an unchanged image's pixels are not read again.
+  - An `evenSize` option, in the pipe's `spineAtlas` too, rounds every page side up to even, so a mipmap that halves a page keeps its image and its atlas `size:` line the same size.
+
+  See the Raw exports guide.
+
+- c34fdf6: The Howler player can play all of a game's sound, not just the skeletons' events.
+
+  - `bundle` setting: the manifest bundle the sounds are in, apart from `prefix`.
+  - A sound's files are handed to Howler ogg, m4a, mp3, ac3, wav first.
+  - `playFX(fx, loop, { volume })` and `playMusic(music, { volume, fallback })` set one play's volume, still scaled by the player's dials. A fallback track plays when the track's file will not load.
+  - `fade`, `stopMusic`, `has` and `replaceSources` (swap a sound's files once the new ones load, and restart a playing loop on them).
+  - Each play is its own sound id with its own loop and volume. A sound first played once and later as a loop now loops.
+  - `SpineLayout({ sounds, sharedSounds: true })` gives a shared adapter the manifest but does not dispose it on `destroy`.
+
+### Patch Changes
+
+- adbca86: A skin change on spine-pixi-v8 draws the new skin's attachments with their own geometry. spine-pixi-v8 caches each slot's draw data by attachment name alone, so a skin whose attachment shared a name with another skin's on the same slot (a mesh `main`, then a region `main`) drew with the first one's vertices and UVs. The skins controller now tells the engine after `setSkin`, and the v8 display empties that spine's draw cache. For custom engines: `Engine` has an optional `skinChanged(spine)`, called after every `setSkin`.
+
 ## 1.1.0
 
 ### Minor Changes
