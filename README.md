@@ -132,6 +132,33 @@ pipes: [
 [Packing atlases guide](https://userland.pixijs.io/spine-layout/atlas-packing) covers the folder
 rules, options and loading.
 
+### Without a build: `@pixi/spine-layout/raw`
+
+The same matching and packing, for a raw export read at runtime (an editor, a game loading a
+folder) or by a build of your own. The module itself is pure; decoding and compositing come from
+a backend: `raw/browser` (`ImageBitmap`, `OffscreenCanvas`, works in a worker) or `raw/node`
+(sharp, kept out of browser bundles).
+
+```ts
+import { findRawSpines, loadRawSpine, type RawFile } from '@pixi/spine-layout/raw';
+import { browserBackend } from '@pixi/spine-layout/raw/browser';
+
+const files: RawFile[] = []; // every file of the folder: { path, size, stamp, read() }, ignored folders left out
+
+for (const unit of findRawSpines(files)) {
+    const { skeleton, report, atlas } = await loadRawSpine(unit, files, browserBackend);
+
+    if (report.missing.length) console.warn(unit.name, 'has no image for', report.missing);
+    // atlas.text is libgdx atlas text; atlas.pages[i].page is the drawn page (an OffscreenCanvas here)
+}
+```
+
+A sequence attachment asks for each of its frames (`frame_` with `digits: 2` is `frame_01`, …).
+Regions no image supplies, two images for one region, and images too large for a page (packed on
+a page of their own) are reported, not thrown. `matchRegions` and `packRawAtlas` are the two
+halves for a caller that caches between them; options default to the AssetPack pipe's
+(`maximumTextureSize: 2048`, `padding: 2`, trimming on, never for meshes).
+
 ---
 
 ## Initialization
