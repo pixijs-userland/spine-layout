@@ -1,0 +1,95 @@
+{
+    "skeleton": {
+        "hash": "fixture",
+        "spine": "4.3.23",
+        "x": 0,
+        "y": 0,
+        "width": 64,
+        "height": 64
+    },
+    "bones": [
+        {
+            "name": "root"
+        }
+    ],
+    "slots": [
+        {
+            "name": "bg",
+            "bone": "root"
+        },
+        {
+            "name": "char_hooded_dagger",
+            "bone": "root"
+        },
+        {
+            "name": "flag",
+            "bone": "root"
+        }
+    ],
+    "skins": [
+        {
+            "name": "default",
+            "attachments": {
+                "bg": {
+                    "bg": {
+                        "width": 12,
+                        "height": 12
+                    }
+                },
+                "char_hooded_dagger": {
+                    "hooded_dagger": {
+                        "width": 6,
+                        "height": 10,
+                        "path": "hooded_dagger/frame_",
+                        "sequence": {
+                            "count": 12,
+                            "digits": 2
+                        }
+                    }
+                },
+                "flag": {
+                    "flag": {
+                        "type": "mesh",
+                        "uvs": [
+                            1,
+                            1,
+                            0,
+                            1,
+                            0,
+                            0,
+                            1,
+                            0
+                        ],
+                        "triangles": [
+                            1,
+                            2,
+                            3,
+                            1,
+                            3,
+                            0
+                        ],
+                        "vertices": [
+                            2.5,
+                            -2.5,
+                            -2.5,
+                            -2.5,
+                            -2.5,
+                            2.5,
+                            2.5,
+                            2.5
+                        ],
+                        "hull": 4,
+                        "width": 5,
+                        "height": 5,
+                        "path": "flag/wave",
+                        "sequence": {
+                            "count": 3,
+                            "start": 0
+                        }
+                    }
+                }
+            }
+        }
+    ],
+    "animations": {}
+}

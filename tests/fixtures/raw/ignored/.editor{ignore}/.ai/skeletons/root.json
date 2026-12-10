@@ -1,0 +1,35 @@
+{
+    "skeleton": {
+        "hash": "fixture",
+        "spine": "4.3.23",
+        "x": 0,
+        "y": 0,
+        "width": 64,
+        "height": 64
+    },
+    "bones": [
+        {
+            "name": "root"
+        }
+    ],
+    "slots": [
+        {
+            "name": "draft",
+            "bone": "root"
+        }
+    ],
+    "skins": [
+        {
+            "name": "default",
+            "attachments": {
+                "draft": {
+                    "draft": {
+                        "width": 6,
+                        "height": 6
+                    }
+                }
+            }
+        }
+    ],
+    "animations": {}
+}

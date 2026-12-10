@@ -1,0 +1,238 @@
+import { AtlasAttachmentLoader, SkeletonJson, TextureAtlas } from '@esotericsoftware/spine-pixi-v8';
+import sharp from 'sharp';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+    findRawSpines,
+    layoutRawAtlas,
+    loadRawSpine,
+    matchRegions,
+    packRawAtlas,
+    renderRawAtlas,
+    type RawFile,
+    type RegionMatch,
+} from '../../src/raw/index.js';
+import { nodeBackend } from '../../src/raw/node.js';
+import { fakeCanvasGlobals, fixtureFiles, pngPixels, readJson } from './helpers.js';
+
+const FOLDERS = ['flat', 'sequence', 'oversized', 'siblings', 'ignored'];
+
+async function matchesOf(folder: string, name: string): Promise<RegionMatch[]> {
+    const files = fixtureFiles(folder);
+    const unit = findRawSpines(files).find((found) => found.name === name)!;
+
+    return matchRegions(unit, await readJson(unit.skeleton), files).matches;
+}
+
+/** Every unit of every fixture, loaded with `backend`: atlas text by `folder/unit`. */
+async function loadAll<Page>(backend: Parameters<typeof loadRawSpine<unknown, Page>>[2]) {
+    const out: Record<string, { text: string; pages: Page[] }> = {};
+
+    for (const folder of FOLDERS) {
+        const files = fixtureFiles(folder);
+
+        for (const unit of findRawSpines(files)) {
+            const { atlas } = await loadRawSpine(unit, files, backend);
+
+            out[`${folder}/${unit.skeleton.path}`] = {
+                text: atlas.text,
+                pages: atlas.pages.map((page) => page.page),
+            };
+        }
+    }
+
+    return out;
+}
+
+/** The region blocks of a modern atlas, by name. */
+function regionsOf(text: string): Record<string, string[]> {
+    const blocks: Record<string, string[]> = {};
+    let current: string[] | undefined;
+
+    for (const line of text.split('\n')) {
+        if (!line || line.includes(':')) {
+            current?.push(line);
+            continue;
+        }
+
+        if (line.endsWith('.png')) {
+            current = undefined;
+            continue;
+        }
+
+        current = blocks[line] = [];
+    }
+
+    return blocks;
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
+
+describe('packRawAtlas', () => {
+    it('packs the same input to the same atlas, run twice and in any order', async () => {
+        const matches = await matchesOf('sequence', 'bg');
+        const first = await packRawAtlas('bg', matches, nodeBackend);
+        const second = await packRawAtlas('bg', [...matches].reverse(), nodeBackend);
+
+        expect(second.text).toBe(first.text);
+        expect(second.pages.map((page) => page.page)).toEqual(first.pages.map((page) => page.page));
+        expect(first.pages.map((page) => page.name)).toEqual(['bg.png']);
+    });
+
+    it('writes the same atlas text for every fixture on every run of the Node backend', async () => {
+        const first = await loadAll(nodeBackend);
+        const second = await loadAll(nodeBackend);
+
+        expect(Object.keys(first)).toHaveLength(9);
+        for (const key of Object.keys(first)) expect(second[key].text).toBe(first[key].text);
+    });
+
+    it('trims a region but never a mesh', async () => {
+        const { text } = await packRawAtlas('bg', await matchesOf('flat', 'bg'), nodeBackend);
+        const regions = regionsOf(text);
+
+        expect(regions.bg).toContain('offsets:1,1,16,10');
+        expect(regions.bg).toContain('bounds:2,2,14,8');
+        expect(regions.cloth.some((line) => line.startsWith('offsets:'))).toBe(false);
+        expect(regions.cloth.find((line) => line.startsWith('bounds:'))).toMatch(/,9,7$/);
+    });
+
+    it('gives an image too large for a page a page of its own, and reports it', async () => {
+        const atlas = await packRawAtlas('big', await matchesOf('oversized', 'big'), nodeBackend);
+
+        expect(atlas.oversized).toEqual([{ region: 'wide', width: 2100, height: 6, room: 2044 }]);
+        expect(atlas.pages.map((page) => [page.name, page.rects.map((rect) => rect.name)])).toEqual(
+            [
+                ['big.png', ['b', 'a']],
+                ['big-1.png', ['wide']],
+            ],
+        );
+        expect(atlas.pages[1]).toMatchObject({ width: 2102, height: 8 });
+    });
+
+    it('shrinks a layout made at full size, so every scale has the same pages', async () => {
+        const layout = await layoutRawAtlas(await matchesOf('sequence', 'bg'), nodeBackend);
+        const full = await renderRawAtlas('bg', layout, nodeBackend);
+        const half = await renderRawAtlas('bg@0.5x', layout, nodeBackend, { scale: 0.5 });
+        const names = (atlas: typeof full) =>
+            atlas.pages.map((page) => page.rects.map((r) => r.name));
+
+        expect(half.pages.map((page) => page.name)).toEqual(['bg@0.5x.png']);
+        expect(names(half)).toEqual(names(full));
+        expect(half.pages[0].rects[0].x).toBe(Math.round(full.pages[0].rects[0].x / 2));
+        expect(half.pages[0].width).toBeLessThan(full.pages[0].width);
+    });
+
+    it('packs nothing to no pages and no text', async () => {
+        expect(await packRawAtlas('root', [], nodeBackend)).toEqual({
+            text: '',
+            pages: [],
+            oversized: [],
+        });
+    });
+
+    it('takes page names and the legacy format from its options', async () => {
+        const atlas = await packRawAtlas('big', await matchesOf('oversized', 'big'), nodeBackend, {
+            atlasFormat: 'legacy',
+            pageName: (name, index) => (index === 0 ? `${name}.png` : `${name}${index + 1}.png`),
+        });
+
+        expect(atlas.pages.map((page) => page.name)).toEqual(['big.png', 'big2.png']);
+        expect(atlas.text).toContain('\nbig2.png\nsize: 2102,8\nformat: RGBA8888\n');
+        expect(atlas.text).toContain('  rotate: false\n');
+    });
+
+    it('says which image it could not read', async () => {
+        const broken: RawFile = {
+            path: 'img/x.png',
+            size: 3,
+            stamp: '',
+            read: async () => new Uint8Array(3),
+        };
+
+        await expect(
+            packRawAtlas('x', [{ region: 'x', file: broken, mesh: false }], nodeBackend),
+        ).rejects.toThrow('"img/x.png" for region "x"');
+    });
+
+    it("gives Spine every frame of a sequence, so it reads Cloak and Dagger's bg", async () => {
+        const files = fixtureFiles('sequence');
+        const [unit] = findRawSpines(files);
+        const { skeleton, atlas } = await loadRawSpine(unit, files, nodeBackend);
+        const data = new SkeletonJson(
+            new AtlasAttachmentLoader(new TextureAtlas(atlas.text)),
+        ).readSkeletonData(skeleton as object);
+
+        expect(data.findSlot('char_hooded_dagger')).toBeTruthy();
+        expect(new TextureAtlas(atlas.text).findRegion('hooded_dagger/frame_12')).toBeTruthy();
+    });
+});
+
+describe('browser backend', () => {
+    async function browserBackendOnFakes() {
+        const fakes = fakeCanvasGlobals();
+
+        vi.stubGlobal('createImageBitmap', fakes.createImageBitmap);
+        vi.stubGlobal('OffscreenCanvas', fakes.OffscreenCanvas);
+
+        const { browserBackend } = await import('../../src/raw/browser.js');
+
+        return { browserBackend, fakes };
+    }
+
+    it('writes the atlas text the Node backend writes, and draws the same pages', async () => {
+        const { browserBackend, fakes } = await browserBackendOnFakes();
+        const browser = await loadAll(browserBackend as never);
+        const node = await loadAll(nodeBackend);
+
+        for (const key of Object.keys(node)) {
+            expect(browser[key].text, key).toBe(node[key].text);
+
+            for (const [index, png] of node[key].pages.entries()) {
+                const canvas = browser[key].pages[index] as unknown as { data: Uint8ClampedArray };
+
+                expect(
+                    Buffer.from(canvas.data).equals(Buffer.from((await pngPixels(png)).data)),
+                    key,
+                ).toBe(true);
+            }
+        }
+
+        // Every decoded image is closed once its pages are drawn.
+        expect(fakes.decoded.every((bitmap) => bitmap.closed)).toBe(true);
+    });
+
+    it('turns a rotated region the way sharp does', async () => {
+        const { browserBackend } = await browserBackendOnFakes();
+        const png = await sharp({
+            create: {
+                width: 3,
+                height: 2,
+                channels: 4,
+                background: { r: 0, g: 0, b: 0, alpha: 0 },
+            },
+        })
+            .composite([
+                {
+                    input: Buffer.from([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255]),
+                    raw: { width: 3, height: 1, channels: 4 },
+                    left: 0,
+                    top: 0,
+                },
+            ])
+            .png()
+            .toBuffer();
+        const placement = { x: 1, y: 1, crop: { x: 0, y: 0, width: 3, height: 2 }, rotated: true };
+        const fromNode = await nodeBackend.compose(4, 5, [
+            { ...placement, image: await nodeBackend.decode(png, 'x.png') },
+        ]);
+        const fromBrowser = (await browserBackend.compose(4, 5, [
+            { ...placement, image: await browserBackend.decode(png, 'x.png') },
+        ])) as unknown as { data: Uint8ClampedArray };
+
+        expect(
+            Buffer.from(fromBrowser.data).equals(Buffer.from((await pngPixels(fromNode)).data)),
+        ).toBe(true);
+    });
+});

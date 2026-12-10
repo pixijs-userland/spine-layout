@@ -1,0 +1,55 @@
+{
+    "skeleton": {
+        "hash": "fixture",
+        "spine": "4.3.23",
+        "x": 0,
+        "y": 0,
+        "width": 64,
+        "height": 64
+    },
+    "bones": [
+        {
+            "name": "root"
+        }
+    ],
+    "slots": [
+        {
+            "name": "wide",
+            "bone": "root"
+        },
+        {
+            "name": "a",
+            "bone": "root"
+        },
+        {
+            "name": "b",
+            "bone": "root"
+        }
+    ],
+    "skins": [
+        {
+            "name": "default",
+            "attachments": {
+                "wide": {
+                    "wide": {
+                        "width": 2100,
+                        "height": 6
+                    }
+                },
+                "a": {
+                    "a": {
+                        "width": 6,
+                        "height": 6
+                    }
+                },
+                "b": {
+                    "b": {
+                        "width": 7,
+                        "height": 5
+                    }
+                }
+            }
+        }
+    ],
+    "animations": {}
+}
