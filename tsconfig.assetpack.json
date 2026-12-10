@@ -4,5 +4,6 @@
         "types": ["node"],
         "tsBuildInfoFile": "dist/.tsbuildinfo/assetpack.tsbuildinfo"
     },
-    "include": ["src/assetpack"]
+    "include": ["src/assetpack"],
+    "references": [{ "path": "./tsconfig.raw.json" }]
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atlasPageRoom, layoutAtlas, type AtlasRegionSize } from '../../src/assetpack/atlas.js';
+import { atlasPageRoom, layoutAtlas, type AtlasRegionSize } from '../../src/raw/atlas.js';
 
 const region = (name: string, width: number, height: number): AtlasRegionSize => ({
     name,

@@ -7,8 +7,8 @@ import {
     path,
     stripTags,
 } from '@assetpack/core';
-import { compareRegionClaimRank, regionClaimRank } from './atlas.js';
-import { collectSkeletonRegions, matchRegionName, pickImageFolderName } from './regions.js';
+import { compareRegionClaimRank, regionClaimRank } from '../raw/atlas.js';
+import { collectSkeletonRegions, matchRegionName, pickImageFolderName } from '../raw/regions.js';
 import { packSpineAtlas, type SpineAtlasOptions, type SpineAtlasScale } from './packSpineAtlas.js';
 
 export const SPINE_PACKER_NAME = 'spine-packer';

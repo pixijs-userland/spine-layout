@@ -6,7 +6,7 @@ import {
     type AtlasRegionSize,
     type PlacedRegion,
     type SpineAtlasOptions,
-} from './atlas.js';
+} from '../raw/atlas.js';
 
 export type { SpineAtlasOptions };
 

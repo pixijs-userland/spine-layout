@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { findTrim, imageHasAlpha } from '../../src/assetpack/atlas.js';
+import { findTrim, imageHasAlpha } from '../../src/raw/atlas.js';
 
 type Box = { left: number; top: number; width: number; height: number };
 

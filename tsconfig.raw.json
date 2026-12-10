@@ -1,0 +1,8 @@
+{
+    "extends": "./tsconfig.base.json",
+    "compilerOptions": {
+        "types": ["node"],
+        "tsBuildInfoFile": "dist/.tsbuildinfo/raw.tsbuildinfo"
+    },
+    "include": ["src/raw"]
+}
