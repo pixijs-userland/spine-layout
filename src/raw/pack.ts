@@ -117,7 +117,24 @@ export async function layoutRawAtlas<Image, Page>(
     options: SpineAtlasOptions = {},
 ): Promise<RawAtlasLayout<Image>> {
     const opts = { ...SPINE_ATLAS_DEFAULTS, ...options };
-    const regions = await Promise.all(matches.map((match) => prepareRegion(match, backend, opts)));
+    const settled = await Promise.allSettled(
+        matches.map((match) => prepareRegion(match, backend, opts)),
+    );
+    const failed = settled.find((result) => result.status === 'rejected');
+
+    // An image that will not decode fails the pack, so no layout is left to free the ones that
+    // did: they are freed here.
+    if (failed) {
+        for (const result of settled) {
+            if (result.status === 'fulfilled') backend.release?.(result.value.image);
+        }
+
+        throw failed.reason;
+    }
+
+    const regions = settled.map(
+        (result) => (result as PromiseFulfilledResult<RawRegion<Image>>).value,
+    );
     const bins = layoutAtlas(regions, opts);
     const room = atlasPageRoom(opts);
     const oversized = regions
@@ -231,13 +248,16 @@ async function prepareRegion<Image, Page>(
     // Too small to trim to anything useful, and the trim of a 1–2px image is the image.
     if (match.mesh || !opts.allowTrim || width < 3 || height < 3) return whole;
 
-    const box = findTrim(
-        await backend.pixels(image),
-        width,
-        height,
-        imageHasAlpha(bytes),
-        opts.alphaThreshold,
-    );
+    let pixels: ArrayLike<number>;
+
+    try {
+        pixels = await backend.pixels(image);
+    } catch (error) {
+        backend.release?.(image);
+        throw error;
+    }
+
+    const box = findTrim(pixels, width, height, imageHasAlpha(bytes), opts.alphaThreshold);
 
     if (!box || (box.width === width && box.height === height)) return whole;
 

@@ -8,6 +8,7 @@ import {
     matchRegions,
     packRawAtlas,
     renderRawAtlas,
+    type ImageBackend,
     type RawFile,
     type RegionMatch,
 } from '../../src/raw/index.js';
@@ -154,6 +155,53 @@ describe('packRawAtlas', () => {
         await expect(
             packRawAtlas('x', [{ region: 'x', file: broken, mesh: false }], nodeBackend),
         ).rejects.toThrow('"img/x.png" for region "x"');
+    });
+
+    it.each([
+        {
+            name: 'packRawAtlas',
+            pack: (matches: RegionMatch[], backend: ImageBackend<number, never>) =>
+                packRawAtlas('x', matches, backend),
+        },
+        { name: 'layoutRawAtlas', pack: layoutRawAtlas<number, never> },
+    ])('$name frees every image it decoded when another will not decode', async ({ pack }) => {
+        const file = (path: string): RawFile => ({
+            path,
+            size: 1,
+            stamp: '',
+            read: async () => new Uint8Array(1),
+        });
+        const decoded: string[] = [];
+        const released: number[] = [];
+        const backend: ImageBackend<number, never> = {
+            async decode(_bytes, path) {
+                if (path === 'img/broken.png') throw new Error('not an image');
+                // The rest finish after the failure, so a pack that stops at it misses them.
+                await new Promise((done) => setTimeout(done, 5));
+                return decoded.push(path) - 1;
+            },
+            size: () => ({ width: 8, height: 8 }),
+            // An image whose pixels cannot be read is freed too.
+            async pixels(image) {
+                if (decoded[image] === 'img/c.png') throw new Error('no pixels');
+                return new Uint8Array(8 * 8 * 4).fill(255);
+            },
+            compose: async () => {
+                throw new Error('nothing is drawn');
+            },
+            release: (image) => released.push(image),
+        };
+        const matches = ['a', 'broken', 'b', 'c'].map((region) => ({
+            region,
+            file: file(`img/${region}.png`),
+            mesh: false,
+        }));
+
+        await expect(pack(matches, backend)).rejects.toThrow(
+            '"img/broken.png" for region "broken"',
+        );
+        expect(decoded).toHaveLength(3);
+        expect([...released].sort()).toEqual([0, 1, 2]);
     });
 
     it("gives Spine every frame of a sequence, so it reads Cloak and Dagger's bg", async () => {
