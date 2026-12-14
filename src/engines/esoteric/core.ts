@@ -1,5 +1,5 @@
-import type { PointLike, PoseClaimEntry } from '../../engine/Engine';
-import type { BoneLike, SkeletonDataLike, SkeletonLike, SlotLike } from '../../engine/runtime';
+import type { PointLike, PoseClaimEntry } from '../../engine/Engine.js';
+import type { BoneLike, SkeletonDataLike, SkeletonLike, SlotLike } from '../../engine/runtime.js';
 import type {
     AtlasLike,
     AtlasRegionLike,
@@ -8,7 +8,7 @@ import type {
     EsotericModule,
     SlotPoseLike,
     WorldPoseLike,
-} from './types';
+} from './types.js';
 
 /**
  * spine-core 4.2's `Property`, which it keeps module-local (4.2.120 `Animation.js`): a timeline's

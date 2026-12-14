@@ -26,7 +26,7 @@ import type {
     LegacyTextureClass,
     LegacyTransform,
     LegacyTypes,
-} from '../legacy';
+} from '../legacy/index.js';
 import type {
     PixiSpineAnimation,
     PixiSpineAnimationState,
@@ -48,7 +48,7 @@ import type {
     PixiSpineTextureRegion,
     PixiSpineTimeline,
     PixiSpineView,
-} from '../pixiSpine';
+} from '../pixiSpine/index.js';
 
 export type Pixi4Matrix = LegacyMatrix;
 export type Pixi4ObservablePoint = LegacyObservablePoint;

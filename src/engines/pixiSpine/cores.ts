@@ -1,10 +1,10 @@
-import type { PoseClaimEntry } from '../../engine/Engine';
+import type { PoseClaimEntry } from '../../engine/Engine.js';
 import type {
     PixiSpineConstraint,
     PixiSpineSkeleton,
     PixiSpineSkeletonData,
     PixiSpineTimeline,
-} from './types';
+} from './types.js';
 
 /** What a timeline writes, in the runtime's own labels; `pose` ids each name one property. */
 export type TimelineProperties =

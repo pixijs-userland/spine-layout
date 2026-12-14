@@ -99,6 +99,7 @@
     },
     "scripts": {
         "build": "tsc -b",
+        "check-esm": "node scripts/check-node-esm.mjs",
         "test": "vitest run",
         "test:watch": "vitest",
         "test:coverage": "vitest run --coverage",

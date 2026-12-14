@@ -18,17 +18,10 @@ function reachable(entry: string): Set<string> {
                 seen.add(specifier);
                 continue;
             }
-            const base = resolve(dirname(file), specifier);
-            const candidates = [`${base}.ts`, resolve(base, 'index.ts')];
-            const found = candidates.find((candidate) => {
-                try {
-                    readFileSync(candidate);
-                    return true;
-                } catch {
-                    return false;
-                }
-            });
-            if (found) visit(found);
+            // Relative imports name the emitted `.js` file; walk the `.ts` source behind it.
+            const found = resolve(dirname(file), specifier.replace(/\.js$/, '.ts'));
+            readFileSync(found);
+            visit(found);
         }
     };
     visit(resolve(src, entry));

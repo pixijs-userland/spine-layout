@@ -5,8 +5,8 @@ import type {
     SpineLike,
     SpinePort,
     TextLike,
-} from '../../engine/Engine';
-import type { SkeletonDataLike } from '../../engine/runtime';
+} from '../../engine/Engine.js';
+import type { SkeletonDataLike } from '../../engine/runtime.js';
 
 export type LegacyMajor = 4 | 5 | 6 | 7;
 

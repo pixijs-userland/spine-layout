@@ -1,6 +1,6 @@
-import type { ParticlesPort } from '../../engine/Engine';
-import type { LegacyCompat } from './compat';
-import type { LegacyEmitter, LegacyNamespace, LegacySpine, LegacyTypes } from './legacy.types';
+import type { ParticlesPort } from '../../engine/Engine.js';
+import type { LegacyCompat } from './compat.js';
+import type { LegacyEmitter, LegacyNamespace, LegacySpine, LegacyTypes } from './legacy.types.js';
 
 /**
  * The library's own `playOnce` only sets `emit`, which a looping config never turns off. The

@@ -1,4 +1,4 @@
-export { adoptAtlas, pruneDuplicateSpineLoaders } from './assets';
+export { adoptAtlas, pruneDuplicateSpineLoaders } from './assets.js';
 export {
     coreShimFor,
     createCore42,
@@ -6,10 +6,10 @@ export {
     esotericMinorOf,
     esotericPixiOf,
     PROPERTY_42,
-} from './core';
-export { createV7Display } from './display.v7';
-export { createV8Display } from './display.v8';
-export { deferSpinePipe, ensureSpinePipe, registerSpinePipe, spinePipeId } from './pipes';
-export { esotericRuntime, type EsotericRuntime } from './runtime';
-export { createEsotericSpinePort, type EsotericPortOptions } from './spine.port';
-export type * from './types';
+} from './core.js';
+export { createV7Display } from './display.v7.js';
+export { createV8Display } from './display.v8.js';
+export { deferSpinePipe, ensureSpinePipe, registerSpinePipe, spinePipeId } from './pipes.js';
+export { esotericRuntime, type EsotericRuntime } from './runtime.js';
+export { createEsotericSpinePort, type EsotericPortOptions } from './spine.port.js';
+export type * from './types.js';

@@ -1,8 +1,8 @@
-import type { PixiMajor, SpineRuntimeInfo } from '../../engine/Engine';
-import { UnsupportedSpineVersionError } from '../../engine/errors';
-import { minorOf } from './minorOf';
-import { PRE_PASSES } from './prePasses';
-import { JSON_ONLY_MINORS, PIXI_MAJORS, runtimesOf } from './runtimeMatrix';
+import type { PixiMajor, SpineRuntimeInfo } from '../../engine/Engine.js';
+import { UnsupportedSpineVersionError } from '../../engine/errors.js';
+import { minorOf } from './minorOf.js';
+import { PRE_PASSES } from './prePasses.js';
+import { JSON_ONLY_MINORS, PIXI_MAJORS, runtimesOf } from './runtimeMatrix.js';
 
 /** The runtime minor a project's game reads an export minor with, where it is another minor's. */
 export type RuntimePin = Readonly<Record<string, string>>;

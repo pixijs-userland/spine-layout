@@ -1,4 +1,4 @@
-import type { Engine, EngineTypes } from '../../engine/Engine';
+import type { Engine, EngineTypes } from '../../engine/Engine.js';
 import type {
     ActiveStatesOptions,
     AnimationName,
@@ -10,12 +10,12 @@ import type {
     SoundEvent,
     SoundListener,
     SpineID,
-} from '../config/types';
-import { LOG } from '../config/logs';
-import { log } from '../utils/Log';
-import { parcePointers } from '../config/parcePointers';
-import { claimsCollide, EMPTY_CLAIM, poseClaims, type AnimationClaim } from '../utils/poseClaims';
-import type { ParticlesController } from './Particles.controller';
+} from '../config/types.js';
+import { LOG } from '../config/logs.js';
+import { log } from '../utils/Log.js';
+import { parcePointers } from '../config/parcePointers.js';
+import { claimsCollide, EMPTY_CLAIM, poseClaims, type AnimationClaim } from '../utils/poseClaims.js';
+import type { ParticlesController } from './Particles.controller.js';
 
 /** The states the layout plays for itself: `init` on a build, the orientation pair for the screen. */
 const BUILT_IN_STATES: ReadonlySet<string> = new Set([

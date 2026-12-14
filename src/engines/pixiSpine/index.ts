@@ -1,5 +1,5 @@
-export { core3, core4, type CoreShim, type TimelineProperties } from './cores';
-export { setFromMatrixHolder, transformBaseHolder, type SlotHolderTransform } from './holder';
+export { core3, core4, type CoreShim, type TimelineProperties } from './cores.js';
+export { setFromMatrixHolder, transformBaseHolder, type SlotHolderTransform } from './holder.js';
 export {
     minorOfRuntime,
     pixiSpineLegacy,
@@ -8,11 +8,11 @@ export {
     type PixiSpineAdapterOptions,
     type PixiSpineMinor,
     type PixiSpineRuntime,
-} from './runtimes';
+} from './runtimes.js';
 export {
     createPixiSpinePort,
     type PixiSpineAssets,
     type PixiSpinePort,
     type PixiSpinePortOptions,
-} from './spine.port';
-export type * from './types';
+} from './spine.port.js';
+export type * from './types.js';

@@ -1,4 +1,4 @@
-import { isBinarySkeleton, type SkeletonSource } from '../../engine/runtime';
+import { isBinarySkeleton, type SkeletonSource } from '../../engine/runtime.js';
 
 const VERSION = /^\d+\.\d+/;
 

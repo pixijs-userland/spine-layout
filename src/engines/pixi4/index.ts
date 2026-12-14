@@ -1,22 +1,22 @@
-import type { RuntimePin } from '../../core/versions/pickRuntime';
-import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix';
-import type { Engine, SpinePort } from '../../engine/Engine';
-import { pixiSpineAdapters, type SpineRuntime } from '../../runtimes/adapters';
-import { createLegacyPorts, type LegacyContainer } from '../legacy';
+import type { RuntimePin } from '../../core/versions/pickRuntime.js';
+import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix.js';
+import type { Engine, SpinePort } from '../../engine/Engine.js';
+import { pixiSpineAdapters, type SpineRuntime } from '../../runtimes/adapters.js';
+import { createLegacyPorts, type LegacyContainer } from '../legacy/index.js';
 import {
     minorOfRuntime,
     pixiSpineLegacy,
     type PixiSpineContainer,
     type PixiSpineRuntime,
-} from '../pixiSpine';
-import { createCompositeSpinePort } from '../shared/compositeSpinePort';
+} from '../pixiSpine/index.js';
+import { createCompositeSpinePort } from '../shared/compositeSpinePort.js';
 import type {
     Pixi4AssetsPort,
     Pixi4Namespace,
     Pixi4Renderer,
     Pixi4Spine,
     Pixi4Types,
-} from './pixi4.types';
+} from './pixi4.types.js';
 
 export interface Pixi4EngineOptions {
     /** Its interaction manager reports every pointer move, hit or not. */

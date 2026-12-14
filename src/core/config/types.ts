@@ -1,5 +1,5 @@
-import type { EngineTypes } from '../../engine/Engine';
-import type { SkeletonSource } from '../../engine/runtime';
+import type { EngineTypes } from '../../engine/Engine.js';
+import type { SkeletonSource } from '../../engine/runtime.js';
 
 export type { SkeletonSource };
 

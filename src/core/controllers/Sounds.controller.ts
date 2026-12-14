@@ -1,5 +1,5 @@
 import { Howl, Howler } from 'howler';
-import type { ManifestAssetLike, ManifestLike, SoundEvent } from '../config/types';
+import type { ManifestAssetLike, ManifestLike, SoundEvent } from '../config/types.js';
 
 /**
  * Two places asking for the same FX this close together mean one event, heard twice: the

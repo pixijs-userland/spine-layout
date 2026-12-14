@@ -1,5 +1,5 @@
-import type { PoseClaimEntry, PoseHold } from '../../engine/Engine';
-import type { AnimationLike, SkeletonDataLike } from '../../engine/runtime';
+import type { PoseClaimEntry, PoseHold } from '../../engine/Engine.js';
+import type { AnimationLike, SkeletonDataLike } from '../../engine/runtime.js';
 
 /**
  * The set of skeleton properties an animation writes — its *claim* on the skeleton.

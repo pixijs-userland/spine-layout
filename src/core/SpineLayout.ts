@@ -1,6 +1,6 @@
-import type { Engine, EngineTypes, PointLike } from '../engine/Engine';
-import { UnsupportedSpineVersionError } from '../engine/errors';
-import { isBinarySkeleton, type SkeletonSource } from '../engine/runtime';
+import type { Engine, EngineTypes, PointLike } from '../engine/Engine.js';
+import { UnsupportedSpineVersionError } from '../engine/errors.js';
+import { isBinarySkeleton, type SkeletonSource } from '../engine/runtime.js';
 import type {
     ManifestLike,
     ResetOptions,
@@ -10,25 +10,25 @@ import type {
     TextSetOptions,
     ParticlesJson,
     TextsJson,
-} from './config/types';
-import type { BoneDataOf, SlotDataOf, SlotOf, TextStyleOf } from './types';
-import { LOG } from './config/logs';
-import { log } from './utils/Log';
-import { ManifestParser, type SpineAssetData } from './utils/ManifestParser';
-import { skeletonVersion } from './utils/skeletonVersion';
-import { minorOf } from './versions/minorOf';
-import { oneSpineVersion } from './versions/oneSpineVersion';
-import { UNVERSIONED } from './versions/pickRuntime';
-import { planMultipleInstances, spinePointerBases } from './utils/multiInstance';
-import { AnimationsController } from './controllers/Animations.controller';
-import { SkinsController } from './controllers/Skins.controller';
-import { TextsController } from './controllers/Texts.controller';
-import { ParticlesController } from './controllers/Particles.controller';
-import { SceneController } from './controllers/Scene.controller';
-import { SpineController } from './controllers/Spine.controller';
-import { PointerController } from './controllers/Pointer.controller';
-import { OrientationController } from './controllers/Orientation.controller';
-import { LayoutHost } from './LayoutHost';
+} from './config/types.js';
+import type { BoneDataOf, SlotDataOf, SlotOf, TextStyleOf } from './types.js';
+import { LOG } from './config/logs.js';
+import { log } from './utils/Log.js';
+import { ManifestParser, type SpineAssetData } from './utils/ManifestParser.js';
+import { skeletonVersion } from './utils/skeletonVersion.js';
+import { minorOf } from './versions/minorOf.js';
+import { oneSpineVersion } from './versions/oneSpineVersion.js';
+import { UNVERSIONED } from './versions/pickRuntime.js';
+import { planMultipleInstances, spinePointerBases } from './utils/multiInstance.js';
+import { AnimationsController } from './controllers/Animations.controller.js';
+import { SkinsController } from './controllers/Skins.controller.js';
+import { TextsController } from './controllers/Texts.controller.js';
+import { ParticlesController } from './controllers/Particles.controller.js';
+import { SceneController } from './controllers/Scene.controller.js';
+import { SpineController } from './controllers/Spine.controller.js';
+import { PointerController } from './controllers/Pointer.controller.js';
+import { OrientationController } from './controllers/Orientation.controller.js';
+import { LayoutHost } from './LayoutHost.js';
 
 export type SpineLayoutCoreOptions<T extends EngineTypes> = SpineLayoutOptions & {
     engine: Engine<T>;

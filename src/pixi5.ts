@@ -1,4 +1,4 @@
-export * from './core';
+export * from './core.js';
 export {
     createPixi5Engine,
     type Pixi5Engine,
@@ -6,5 +6,5 @@ export {
     type Pixi5Namespace,
     type Pixi5Spine,
     type Pixi5Types,
-} from './engines/pixi5';
-export type { LegacyAssetsPort } from './engines/legacy';
+} from './engines/pixi5/index.js';
+export type { LegacyAssetsPort } from './engines/legacy/index.js';

@@ -1,13 +1,13 @@
 import * as SP43 from '@esotericsoftware/spine-pixi-v8';
-import type { RuntimePin } from '../../core/versions/pickRuntime';
-import type { Engine, PoseClaimEntry } from '../../engine/Engine';
-import type { SkeletonDataLike } from '../../engine/runtime';
-import { createCore43, esotericRuntime } from '../esoteric';
-import { createPixi8Engine as createEngine, type Pixi8EngineOptions } from './engine';
-import type { Pixi8Spine, Pixi8Types } from './types';
+import type { RuntimePin } from '../../core/versions/pickRuntime.js';
+import type { Engine, PoseClaimEntry } from '../../engine/Engine.js';
+import type { SkeletonDataLike } from '../../engine/runtime.js';
+import { createCore43, esotericRuntime } from '../esoteric/index.js';
+import { createPixi8Engine as createEngine, type Pixi8EngineOptions } from './engine.js';
+import type { Pixi8Spine, Pixi8Types } from './types.js';
 
-export type { Pixi8Spine, Pixi8Types } from './types';
-export type { LazyEsotericRuntime, Pixi8EngineOptions, Pixi8Runtime } from './engine';
+export type { Pixi8Spine, Pixi8Types } from './types.js';
+export type { LazyEsotericRuntime, Pixi8EngineOptions, Pixi8Runtime } from './engine.js';
 
 const spine43 = esotericRuntime(SP43);
 

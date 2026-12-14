@@ -1,11 +1,11 @@
-import type { BitmapLayoutRule } from './compat';
+import type { BitmapLayoutRule } from './compat.js';
 import type {
     LegacyBitmapFontChar,
     LegacyBitmapFontData,
     LegacyBitmapText,
     LegacyFontDocument,
     LegacyTexture,
-} from './legacy.types';
+} from './legacy.types.js';
 
 type FntElement = { tag: string; attributes: Record<string, string> };
 

@@ -1,12 +1,12 @@
-import type { Engine, EngineTypes, HitArea, PointerEventLike } from '../../engine/Engine';
-import type { BoneLike, SlotLike } from '../../engine/runtime';
-import type { ReleasedSlotChild, SpineID, SpineLayoutOptions } from '../config/types';
-import { parcePointers } from '../config/parcePointers';
-import { LOG } from '../config/logs';
-import { log } from '../utils/Log';
-import type { TextsController } from './Texts.controller';
-import type { AnimationsController } from './Animations.controller';
-import type { SpineController } from './Spine.controller';
+import type { Engine, EngineTypes, HitArea, PointerEventLike } from '../../engine/Engine.js';
+import type { BoneLike, SlotLike } from '../../engine/runtime.js';
+import type { ReleasedSlotChild, SpineID, SpineLayoutOptions } from '../config/types.js';
+import { parcePointers } from '../config/parcePointers.js';
+import { LOG } from '../config/logs.js';
+import { log } from '../utils/Log.js';
+import type { TextsController } from './Texts.controller.js';
+import type { AnimationsController } from './Animations.controller.js';
+import type { SpineController } from './Spine.controller.js';
 
 type EmbeddedSpine<T extends EngineTypes> = { spineID: string; spine: T['Spine'] };
 

@@ -1,5 +1,5 @@
-import { createHookSet } from '../shared/hookSet';
-import type { PixiSpineView } from './types';
+import { createHookSet } from '../shared/hookSet.js';
+import type { PixiSpineView } from './types.js';
 
 /** Runs after every `spine.update(dt)`, with that `dt`. Slot objects and the layout share it. */
 export const onSpineUpdate = createHookSet<PixiSpineView, [number]>((spine, run) => {

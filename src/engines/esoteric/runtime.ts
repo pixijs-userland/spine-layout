@@ -1,8 +1,8 @@
-import { minorOf } from '../../core/versions/minorOf';
-import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix';
-import type { SpineRuntimeInfo } from '../../engine/Engine';
-import { esotericMinorOf, esotericPixiOf } from './core';
-import type { EsotericMinor, EsotericModule } from './types';
+import { minorOf } from '../../core/versions/minorOf.js';
+import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix.js';
+import type { SpineRuntimeInfo } from '../../engine/Engine.js';
+import { esotericMinorOf, esotericPixiOf } from './core.js';
+import type { EsotericMinor, EsotericModule } from './types.js';
 
 /** An Esoteric runtime its caller imported, ready for an engine to build a port from. */
 export interface EsotericRuntime {

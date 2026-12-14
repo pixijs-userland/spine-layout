@@ -5,7 +5,7 @@ import type {
     AtlasRegionLike,
     EsotericClasses,
     EsotericModule,
-} from './types';
+} from './types.js';
 
 const SPINE_LOADERS = new Set(['spineTextureAtlasLoader', 'spineSkeletonLoader']);
 

@@ -1,5 +1,5 @@
-import type { DisplayPort, InteractiveMode, PointerEventLike } from '../../engine/Engine';
-import type { LegacyCompat } from './compat';
+import type { DisplayPort, InteractiveMode, PointerEventLike } from '../../engine/Engine.js';
+import type { LegacyCompat } from './compat.js';
 import type {
     LegacyContainer,
     LegacyListener,
@@ -9,7 +9,7 @@ import type {
     LegacySpine,
     LegacyTypes,
     SpineShapes,
-} from './legacy.types';
+} from './legacy.types.js';
 
 const never = () => false;
 

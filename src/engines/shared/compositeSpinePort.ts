@@ -1,15 +1,15 @@
-import { skeletonVersion } from '../../core/utils/skeletonVersion';
-import { pickRuntime, type RuntimePick, type RuntimePin } from '../../core/versions/pickRuntime';
-import { applyPrePasses } from '../../core/versions/prePasses';
+import { skeletonVersion } from '../../core/utils/skeletonVersion.js';
+import { pickRuntime, type RuntimePick, type RuntimePin } from '../../core/versions/pickRuntime.js';
+import { applyPrePasses } from '../../core/versions/prePasses.js';
 import type {
     EngineTypes,
     LazySpineRuntimeAdapter,
     SpinePort,
     SpineRuntimeAdapter,
     SpineRuntimeInfo,
-} from '../../engine/Engine';
-import { UnsupportedSpineVersionError } from '../../engine/errors';
-import { isBinarySkeleton, type SkeletonSource } from '../../engine/runtime';
+} from '../../engine/Engine.js';
+import { UnsupportedSpineVersionError } from '../../engine/errors.js';
+import { isBinarySkeleton, type SkeletonSource } from '../../engine/runtime.js';
 
 export interface CompositeSpinePortOptions {
     /** The runtime a project's game reads an export minor with, where it is another minor's. */

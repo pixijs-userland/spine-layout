@@ -1,6 +1,6 @@
-import type { TextCapabilities, TextPort } from '../../engine/Engine';
-import { glyphSize, layoutBitmapText, type BitmapLayout } from './bitmapFont';
-import type { LegacyCompat } from './compat';
+import type { TextCapabilities, TextPort } from '../../engine/Engine.js';
+import { glyphSize, layoutBitmapText, type BitmapLayout } from './bitmapFont.js';
+import type { LegacyCompat } from './compat.js';
 import type {
     LegacyBitmapFontData,
     LegacyBitmapText,
@@ -9,7 +9,7 @@ import type {
     LegacySpine,
     LegacyText,
     LegacyTypes,
-} from './legacy.types';
+} from './legacy.types.js';
 
 type Style = Record<string, unknown>;
 

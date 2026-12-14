@@ -1,6 +1,6 @@
-import type { SpineRuntimeInfo } from '../../engine/Engine';
-import type { Exports } from '../shared/exports';
-import { core3, core4, type CoreShim } from './cores';
+import type { SpineRuntimeInfo } from '../../engine/Engine.js';
+import type { Exports } from '../shared/exports.js';
+import { core3, core4, type CoreShim } from './cores.js';
 import type {
     PixiSpineAtlasClass,
     PixiSpineClass,
@@ -8,7 +8,7 @@ import type {
     PixiSpineLegacyNamespace,
     PixiSpineModularBase,
     PixiSpineModularRuntime,
-} from './types';
+} from './types.js';
 
 export type AttachmentKind = 'region' | 'mesh' | 'clipping';
 

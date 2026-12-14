@@ -1,5 +1,5 @@
-import { MixedSpineVersionsError } from '../../engine/errors';
-import { minorOf } from './minorOf';
+import { MixedSpineVersionsError } from '../../engine/errors.js';
+import { minorOf } from './minorOf.js';
 
 export interface VersionedFile {
     file: string;

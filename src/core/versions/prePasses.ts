@@ -1,4 +1,4 @@
-import { isBinarySkeleton, type SkeletonSource } from '../../engine/runtime';
+import { isBinarySkeleton, type SkeletonSource } from '../../engine/runtime.js';
 
 type Json = Record<string, unknown>;
 type JsonMap = Record<string, Json>;

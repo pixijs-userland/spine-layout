@@ -8,8 +8,8 @@ import {
     type FederatedPointerEvent,
     type PointData,
 } from 'pixi.js';
-import type { DisplayPort, PointerEventLike, SpinePort } from '../../engine/Engine';
-import type { Pixi8Spine, Pixi8Types } from './types';
+import type { DisplayPort, PointerEventLike, SpinePort } from '../../engine/Engine.js';
+import type { Pixi8Spine, Pixi8Types } from './types.js';
 
 type View = Container & { containsPoint?(point: PointData): boolean };
 

@@ -1,14 +1,14 @@
-import type { ContainerLike, PointLike } from '../../engine/Engine';
-import type { SkeletonDataLike, SlotLike } from '../../engine/runtime';
-import { pruneDuplicateSpineLoaders } from './assets';
-import { esotericMinorOf } from './core';
+import type { ContainerLike, PointLike } from '../../engine/Engine.js';
+import type { SkeletonDataLike, SlotLike } from '../../engine/runtime.js';
+import { pruneDuplicateSpineLoaders } from './assets.js';
+import { esotericMinorOf } from './core.js';
 import type {
     DisplayShim,
     EsotericClasses,
     EsotericModule,
     EsotericSpine,
     PixiV7Like,
-} from './types';
+} from './types.js';
 
 type Update = (this: V7Spine, frame?: number, seconds?: number) => void;
 

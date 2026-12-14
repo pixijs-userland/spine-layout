@@ -1,11 +1,11 @@
-import type { RuntimePin } from '../core/versions/pickRuntime';
+import type { RuntimePin } from '../core/versions/pickRuntime.js';
 import type {
     EngineTypes,
     LazySpineRuntimeAdapter,
     SpinePort,
     SpineRuntimeAdapter,
     SpineRuntimeInfo,
-} from '../engine/Engine';
+} from '../engine/Engine.js';
 import {
     coreShimFor,
     createEsotericSpinePort,
@@ -15,7 +15,7 @@ import {
     type EsotericTypes,
     type PixiV7Like,
     type PixiV8Like,
-} from '../engines/esoteric';
+} from '../engines/esoteric/index.js';
 import {
     createPixiSpinePort,
     setFromMatrixHolder,
@@ -27,7 +27,7 @@ import {
     type PixiSpineTransform,
     type PixiSpineTypes,
     type SlotHolderTransform,
-} from '../engines/pixiSpine';
+} from '../engines/pixiSpine/index.js';
 
 /** A runtime its caller imported, before an engine binds it to the Pixi it renders on. */
 export type SpineRuntime = EsotericRuntime | PixiSpineRuntime;

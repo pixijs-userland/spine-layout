@@ -1,9 +1,9 @@
-import type { Engine, EngineTypes, PointLike } from '../../engine/Engine';
-import type { BoneLike } from '../../engine/runtime';
-import type { SpineID } from '../config/types';
-import { parcePointers } from '../config/parcePointers';
-import { LOG } from '../config/logs';
-import { log } from '../utils/Log';
+import type { Engine, EngineTypes, PointLike } from '../../engine/Engine.js';
+import type { BoneLike } from '../../engine/runtime.js';
+import type { SpineID } from '../config/types.js';
+import { parcePointers } from '../config/parcePointers.js';
+import { LOG } from '../config/logs.js';
+import { log } from '../utils/Log.js';
 
 /** One spine's follow bones, and the update hook they were chained onto. */
 type PointerFollow<T extends EngineTypes> = {
