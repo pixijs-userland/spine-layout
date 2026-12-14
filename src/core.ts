@@ -34,5 +34,6 @@ export {
     BONE_LAYOUT_SETTINGS_FILE,
     type BoneLayoutBounds,
     type BoneLayoutLength,
+    type BoneLayoutReferencePose,
     type BoneLayoutSettings,
 } from './core/config/boneLayout.js';

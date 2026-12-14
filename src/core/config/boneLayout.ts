@@ -2,12 +2,32 @@ import type { RectLike } from '../../engine/Engine.js';
 
 export type BoneLayoutBounds = RectLike | { spine: string; slot?: string };
 export type BoneLayoutLength = number | `${number}%`;
+export type BoneLayoutReferencePose = {
+    x: number;
+    y: number;
+    scaleX: number;
+    scaleY: number;
+    rotation?: number;
+    shearX?: number;
+    shearY?: number;
+};
 
 export interface BoneLayoutOptions {
     referenceHeight?: number;
+    referenceWidth?: number;
     maxHeight?: BoneLayoutLength;
+    maxWidth?: BoneLayoutLength;
+    offset?: { x: number; y: number; scaleWith?: string };
     referenceBounds?: BoneLayoutBounds;
-    fit?: 'cover';
+    fit?: 'cover' | 'contain' | 'width';
+    referencePose?: BoneLayoutReferencePose;
+    align?: { x?: number; y?: number };
+    /** Bone-local point placed at align; independent of the rectangle used for fitting. */
+    pivot?: { x: number; y: number };
+    /** Fractional subrectangle of the viewport, after resolving above. */
+    region?: { x: number; y: number; width: number; height: number };
+    above?: string;
+    maxScale?: number | { bone: string };
     coverFallback?: 'shift';
     viewport?: string;
     minScale?: number;
@@ -16,6 +36,7 @@ export interface BoneLayoutOptions {
     follow?: {
         sources: string[];
         selection?: 'single' | 'mostVisible';
+        scale?: boolean;
         clamp?: {
             viewport: string;
             marginLeft: number;

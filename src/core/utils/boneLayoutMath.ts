@@ -1,4 +1,57 @@
 import type { BonePose, RectLike } from '../../engine/Engine.js';
+import type { BoneLayoutReferencePose } from '../config/boneLayout.js';
+
+/** Axis-aligned envelope of a reference rectangle in its bone parent's coordinates. */
+export function transformedBounds(pose: BoneLayoutReferencePose, bounds: RectLike): RectLike {
+    const radians = Math.PI / 180;
+    const angleX = ((pose.rotation ?? 0) + (pose.shearX ?? 0)) * radians;
+    const angleY = ((pose.rotation ?? 0) + 90 + (pose.shearY ?? 0)) * radians;
+    const a = Math.cos(angleX) * pose.scaleX;
+    const b = Math.sin(angleX) * pose.scaleX;
+    const c = Math.cos(angleY) * pose.scaleY;
+    const d = Math.sin(angleY) * pose.scaleY;
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
+    const width = Math.abs(a) * bounds.width + Math.abs(c) * bounds.height;
+    const height = Math.abs(b) * bounds.width + Math.abs(d) * bounds.height;
+    return {
+        x: pose.x + a * x + c * y - width / 2,
+        y: pose.y + b * x + d * y - height / 2,
+        width,
+        height,
+    };
+}
+
+/** Fit a stable authored envelope, retaining animated translation and scale relative to it. */
+export function fitReference(
+    pose: BonePose,
+    reference: BoneLayoutReferencePose,
+    bounds: RectLike,
+    viewport: RectLike,
+    fit: 'contain' | 'width',
+    align: { x?: number; y?: number } = {},
+    maximum = Infinity,
+    pivot?: { x: number; y: number },
+    limits?: { width: number; height: number },
+): number {
+    const box = transformedBounds({ ...reference, x: 0, y: 0 }, bounds);
+    if (box.width <= 1e-12 || box.height <= 1e-12) return 1;
+    const factor = Math.min(
+        maximum,
+        (limits?.width ?? Infinity) / box.width,
+        (limits?.height ?? Infinity) / box.height,
+        viewport.width / box.width,
+        fit === 'contain' ? viewport.height / box.height : Infinity,
+    );
+    const x = align.x ?? 0.5;
+    const y = align.y ?? 0.5;
+    const point = pivot
+        ? transformedBounds({ ...reference, x: 0, y: 0 }, { ...pivot, width: 0, height: 0 })
+        : { x: box.x + box.width * x, y: box.y + box.height * y };
+    pose.x += viewport.x + viewport.width * x - point.x * factor - reference.x;
+    pose.y += viewport.y + viewport.height * y - point.y * factor - reference.y;
+    return factor;
+}
 
 /** A uniform scale about the animated bone origin that covers every viewport corner. */
 export function coverScale(

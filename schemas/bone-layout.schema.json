@@ -49,7 +49,11 @@
             "$ref": "#/definitions/bounds"
           },
           "fit": {
-            "const": "cover"
+            "enum": [
+              "cover",
+              "contain",
+              "width"
+            ]
           },
           "viewport": {
             "type": "string",
@@ -145,17 +149,176 @@
                   "single",
                   "mostVisible"
                 ]
+              },
+              "scale": {
+                "type": "boolean"
               }
             }
           },
           "coverFallback": {
             "const": "shift"
+          },
+          "above": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxScale": {
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "bone"
+                ],
+                "properties": {
+                  "bone": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          },
+          "align": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "referencePose": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y",
+              "scaleX",
+              "scaleY"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "scaleX": {
+                "type": "number"
+              },
+              "scaleY": {
+                "type": "number"
+              },
+              "rotation": {
+                "type": "number"
+              },
+              "shearX": {
+                "type": "number"
+              },
+              "shearY": {
+                "type": "number"
+              }
+            }
+          },
+          "pivot": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          },
+          "region": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "referenceWidth": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "maxWidth": {
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+(?:\\.\\d+)?|\\.\\d+)%$"
+              }
+            ]
+          },
+          "offset": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "scaleWith": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
         },
         "dependencies": {
-          "maxHeight": [
-            "referenceHeight"
-          ],
           "anchor": [
             "viewport"
           ],
@@ -166,10 +329,56 @@
         },
         "allOf": [
           {
-            "not": {
+            "if": {
+              "properties": {
+                "fit": {
+                  "enum": [
+                    "contain",
+                    "width"
+                  ]
+                }
+              },
               "required": [
-                "fit",
+                "fit"
+              ]
+            },
+            "then": {
+              "required": [
+                "referencePose"
+              ]
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "maxWidth"
+              ],
+              "not": {
+                "required": [
+                  "fit"
+                ]
+              }
+            },
+            "then": {
+              "required": [
+                "referenceWidth"
+              ]
+            }
+          },
+          {
+            "if": {
+              "required": [
                 "maxHeight"
+              ],
+              "not": {
+                "required": [
+                  "fit"
+                ]
+              }
+            },
+            "then": {
+              "required": [
+                "referenceHeight"
               ]
             }
           }

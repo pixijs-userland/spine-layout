@@ -261,6 +261,8 @@ shrinks the reference pose, while animated motion, scale pulses, rotation and mi
 remain intact. This is a reference-box limit, not a per-frame clipping boundary for effects
 or animation overshoot. Nested parents require the caller to supply matching units.
 
+`maxWidth` also accepts numeric/percentage limits with `referenceWidth`. Both size ceilings preserve proportions. Named viewport fitting, independent local pivots, alignment and offsets are described in [the settings guide](docs/bone-layout-editor.md).
+
 Changes take effect on the next Spine update. The previous contribution is restored before
 animation application, so unkeyed bones and zero scales do not accumulate a layout scale.
 `remove(spineID, boneName)` removes one binding; `clear()` removes all bindings. Layout reset
