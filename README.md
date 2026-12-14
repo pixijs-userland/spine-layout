@@ -241,6 +241,8 @@ Names also carry modifiers — suffixes that change what a bone or slot does:
 
 ## Responsive bone scale
 
+Versioned settings, background cover, follower/clamp rules, viewport anchors and editor integration are described in [Bone layout settings](docs/bone-layout-editor.md). The JSON Schema is exported as `@pixi/spine-layout/bone-layout.schema.json`.
+
 `layout.boneLayout` applies a uniform scale to a named bone without replacing its animation.
 No Pixi Layout or Yoga dependency is required, including on the Pixi 4 engine.
 

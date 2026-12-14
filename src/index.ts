@@ -43,3 +43,10 @@ export {
     BoneLayoutController,
     type BoneLayoutOptions,
 } from './core/controllers/BoneLayout.controller.js';
+
+export {
+    BONE_LAYOUT_SETTINGS_FILE,
+    type BoneLayoutBounds,
+    type BoneLayoutLength,
+    type BoneLayoutSettings,
+} from './core/config/boneLayout.js';

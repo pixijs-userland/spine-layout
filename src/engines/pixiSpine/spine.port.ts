@@ -422,6 +422,16 @@ export function createPixiSpinePort<T extends PixiSpineTypes = PixiSpineTypes>({
                     set y(value) {
                         bone.y = value;
                     },
+                    get rotation() {
+                        return bone.rotation;
+                    },
+                    get shearX() {
+                        return bone.shearX;
+                    },
+                    get shearY() {
+                        return bone.shearY;
+                    },
+                    localToSkeleton: (point) => bone.localToWorld(point),
                     get scaleX() {
                         return bone.scaleX;
                     },

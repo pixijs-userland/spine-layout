@@ -228,6 +228,16 @@ export function createEsotericSpinePort<T extends EngineTypes = EsotericTypes>({
             set y(value) {
                 core.local(bone).y = value;
             },
+            get rotation() {
+                return core.local(bone).rotation;
+            },
+            get shearX() {
+                return core.local(bone).shearX;
+            },
+            get shearY() {
+                return core.local(bone).shearY;
+            },
+            localToSkeleton: (point) => core.world(bone).localToWorld(point),
             get scaleX() {
                 return core.local(bone).scaleX;
             },

@@ -131,6 +131,10 @@ export interface TextLike extends ContainerLike {
  * landed in the world, and the way back from world space to its parent's.
  */
 export interface BonePose extends PointLike {
+    readonly rotation: number;
+    readonly shearX: number;
+    readonly shearY: number;
+    localToSkeleton<P extends PointLike>(point: P): P;
     scaleX: number;
     scaleY: number;
     readonly worldX: number;
@@ -300,6 +304,7 @@ export interface DisplayPort<T extends EngineTypes> {
     /** The engine's container class, which the layout itself is an instance of. */
     readonly containerClass: new () => T['Container'];
     container(options?: { label?: string; interactive?: InteractiveMode }): T['Container'];
+    localBounds(view: T['Container']): RectLike;
     sprite(texture: T['Texture'], anchor?: number): T['Container'];
     setLabel(view: T['Container'], label: string): void;
     setInteractive(view: T['Container'], mode: InteractiveMode): void;

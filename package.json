@@ -86,13 +86,16 @@
             "source": "./src/assetpack/index.ts",
             "import": "./dist/assetpack/index.js",
             "types": "./dist/assetpack/index.d.ts"
-        }
+        },
+        "./bone-layout.schema.json": "./schemas/bone-layout.schema.json"
     },
     "files": [
         "dist",
         "src",
         "README.md",
-        "LICENSE"
+        "LICENSE",
+        "schemas",
+        "docs/bone-layout-editor.md"
     ],
     "publishConfig": {
         "access": "public"

@@ -167,6 +167,7 @@ export interface PixiV7Like {
 }
 
 export interface WorldPoseLike {
+    localToWorld<P extends PointLike>(point: P): P;
     readonly worldX: number;
     readonly worldY: number;
     worldToLocal<P extends PointLike>(world: P): P;
@@ -181,7 +182,13 @@ export interface SlotPoseLike {
 export interface CoreShim {
     readonly minor: EsotericMinor;
     /** The bone's own pose, which animations and the layout write. */
-    local(bone: BoneLike): PointLike & { scaleX: number; scaleY: number };
+    local(bone: BoneLike): PointLike & {
+        scaleX: number;
+        scaleY: number;
+        rotation: number;
+        shearX: number;
+        shearY: number;
+    };
     /** The pose the bone was drawn with, after constraints. */
     world(bone: BoneLike): WorldPoseLike;
     boneSetup(bone: BoneLike): PointLike;

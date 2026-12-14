@@ -62,6 +62,10 @@ export interface PixiSpineBoneData extends BoneDataLike {
 }
 
 export interface PixiSpineBone extends BoneLike {
+    rotation: number;
+    shearX: number;
+    shearY: number;
+    localToWorld<P extends PointLike>(point: P): P;
     scaleX: number;
     scaleY: number;
     data: PixiSpineBoneData;
