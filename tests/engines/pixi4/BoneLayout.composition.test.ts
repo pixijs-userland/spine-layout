@@ -208,3 +208,31 @@ it('combines standalone maxWidth/maxHeight limits and exposes validation without
     expect(pose('header').scaleX).toBeCloseTo(0.25);
     expect(pose('header').scaleY).toBeCloseTo(0.25);
 });
+
+it('disables adaptation without losing settings and restores it without accumulating scale', () => {
+    const { layout, settings, resize, pose } = composition();
+    const enabled = structuredClone(settings);
+    resize(800);
+    const fitted = { ...pose('header') };
+    for (let i = 0; i < 10; i++) {
+        settings.bindings[0].enabled = false;
+        layout.configure(settings);
+        resize(800);
+        expect(pose('header').x).toBe(-250);
+        expect(pose('header').y).toBe(80);
+        expect(pose('header').scaleX).toBe(1);
+        layout.configure(enabled);
+        resize(800);
+        expect(pose('header').x).toBeCloseTo(fitted.x);
+        expect(pose('header').scaleX).toBeCloseTo(fitted.scaleX);
+    }
+    expect(() =>
+        layout.validateSettings({
+            version: 1,
+            bindings: [
+                { ...enabled.bindings[0], enabled: 'yes' as unknown as boolean },
+                ...enabled.bindings.slice(1),
+            ],
+        }),
+    ).toThrow(/enabled/);
+});

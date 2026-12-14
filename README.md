@@ -582,3 +582,5 @@ export * from './config/types'; // SpineID, SpineLayoutOptions, SpineInstanceDat
 export { sounds }; // the built-in Howler player (pixi8 entry and ./howler only)
 export { log }; // debug logger singleton
 ```
+
+A binding may set `enabled: false` to suspend its adaptation while retaining the complete rule for later re-enabling. Omitted `enabled` defaults to true.

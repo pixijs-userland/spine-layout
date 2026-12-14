@@ -13,6 +13,7 @@ export type BoneLayoutReferencePose = {
 };
 
 export interface BoneLayoutOptions {
+    enabled?: boolean;
     referenceHeight?: number;
     referenceWidth?: number;
     maxHeight?: BoneLayoutLength;

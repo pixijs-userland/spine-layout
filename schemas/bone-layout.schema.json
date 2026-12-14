@@ -316,6 +316,10 @@
                 "minLength": 1
               }
             }
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
           }
         },
         "dependencies": {

@@ -185,6 +185,7 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         const known = new Set([
             'spine',
             'bone',
+            'enabled',
             'referenceHeight',
             'referenceWidth',
             'maxWidth',
@@ -208,6 +209,8 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         for (const key of Object.keys(options)) {
             if (!known.has(key)) throw new Error(`Unknown bone layout option "${key}"`);
         }
+        if (options.enabled !== undefined && typeof options.enabled !== 'boolean')
+            throw new Error('Bone layout enabled must be boolean');
         const spine = this.spines.get(spineID);
         if (!spine) throw new Error(`Bone layout: no spine "${spineID}"`);
         if (!spine.skeleton.findBone(boneName))
@@ -412,6 +415,7 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
                 applying.add(binding);
                 const { options, pose, slot } = binding;
                 binding.active =
+                    options.enabled !== false &&
                     (!options.when?.orientation || options.when.orientation === orientation) &&
                     (!slot ||
                         (this.engine.spine.slotAlpha(slot) > 0 &&
