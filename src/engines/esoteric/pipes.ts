@@ -1,5 +1,5 @@
-import { minorOf } from '../../core/versions/minorOf';
-import { esotericMinorOf } from './core';
+import { minorOf } from '../../core/versions/minorOf.js';
+import { esotericMinorOf } from './core.js';
 import type {
     EsotericMinor,
     EsotericModule,
@@ -7,7 +7,7 @@ import type {
     PixiV8Like,
     SpinePipeClass,
     SpinePipeLike,
-} from './types';
+} from './types.js';
 
 type Extensions = PixiV8Like['extensions'];
 

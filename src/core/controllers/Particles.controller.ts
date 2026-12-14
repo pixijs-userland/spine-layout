@@ -1,8 +1,8 @@
-import type { EmitterLike, Engine, EngineTypes, ParticlesPort } from '../../engine/Engine';
-import type { ParticlesJson, ParticlesJsonEntry, SpineID } from '../config/types';
-import { parcePointers } from '../config/parcePointers';
-import { LOG } from '../config/logs';
-import { log } from '../utils/Log';
+import type { EmitterLike, Engine, EngineTypes, ParticlesPort } from '../../engine/Engine.js';
+import type { ParticlesJson, ParticlesJsonEntry, SpineID } from '../config/types.js';
+import { parcePointers } from '../config/parcePointers.js';
+import { LOG } from '../config/logs.js';
+import { log } from '../utils/Log.js';
 
 type Emitter<T extends EngineTypes> = {
     spineID: SpineID;

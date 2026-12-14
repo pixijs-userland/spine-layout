@@ -1,4 +1,4 @@
-import { fontDocumentOf } from './bitmapFont';
+import { fontDocumentOf } from './bitmapFont.js';
 import type {
     DescriptorBitmapText,
     LegacyAssetsCache,
@@ -11,7 +11,7 @@ import type {
     LegacyTexture,
     LegacyTransform,
     NamedBitmapText,
-} from './legacy.types';
+} from './legacy.types.js';
 
 /**
  * Where a BitmapText line ends, as each major lays it out: at the pen (≤ 5.3), at the last

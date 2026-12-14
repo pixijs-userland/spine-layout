@@ -1,6 +1,6 @@
 import type { Spine } from '@esotericsoftware/spine-pixi-v8';
 import type { BitmapText, Container, Text, TextStyleOptions, Texture } from 'pixi.js';
-import type { SpineLike } from '../../engine/Engine';
+import type { SpineLike } from '../../engine/Engine.js';
 
 /** A `Spine` of any spine-pixi-v8 runtime, 4.2 or 4.3: what holds across them. */
 export type Pixi8Spine = Container &

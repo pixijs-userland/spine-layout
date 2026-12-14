@@ -1,6 +1,6 @@
-import { RUNTIME_MATRIX } from '../core/versions/runtimeMatrix';
-import type { PixiMajor } from '../engine/Engine';
-import { esotericRuntime, type EsotericModule } from '../engines/esoteric';
+import { RUNTIME_MATRIX } from '../core/versions/runtimeMatrix.js';
+import type { PixiMajor } from '../engine/Engine.js';
+import { esotericRuntime, type EsotericModule } from '../engines/esoteric/index.js';
 import {
     minorOfRuntime,
     pixiSpineLegacy,
@@ -10,8 +10,8 @@ import {
     type PixiSpineMinor,
     type PixiSpineModularBase,
     type PixiSpineModularRuntime,
-} from '../engines/pixiSpine';
-import type { SpineRuntime } from './adapters';
+} from '../engines/pixiSpine/index.js';
+import type { SpineRuntime } from './adapters.js';
 
 type Namespace = Record<string, unknown>;
 

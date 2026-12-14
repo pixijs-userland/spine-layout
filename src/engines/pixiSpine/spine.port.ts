@@ -1,27 +1,27 @@
-import { skeletonVersion } from '../../core/utils/skeletonVersion';
-import { minorOf } from '../../core/versions/minorOf';
-import { applyPrePasses } from '../../core/versions/prePasses';
-import { pickRuntime, type RuntimePin } from '../../core/versions/pickRuntime';
+import { skeletonVersion } from '../../core/utils/skeletonVersion.js';
+import { minorOf } from '../../core/versions/minorOf.js';
+import { applyPrePasses } from '../../core/versions/prePasses.js';
+import { pickRuntime, type RuntimePin } from '../../core/versions/pickRuntime.js';
 import type {
     BonePose,
     PointLike,
     PoseHold,
     SpinePort,
     SpineRuntimeInfo,
-} from '../../engine/Engine';
+} from '../../engine/Engine.js';
 import {
     followsAttachment,
     isBinarySkeleton,
     type SkeletonDataLike,
     type SkeletonSource,
-} from '../../engine/runtime';
-import { createHookSet } from '../shared/hookSet';
-import { framesHold, listHold } from '../shared/poseHold';
-import { claimTimeline, constraintToSetup } from './cores';
-import { degreesOf } from './groupD8';
-import type { SlotHolderTransform } from './holder';
-import type { PixiSpineRuntime } from './runtimes';
-import { createSlotObjects } from './slotObjects';
+} from '../../engine/runtime.js';
+import { createHookSet } from '../shared/hookSet.js';
+import { framesHold, listHold } from '../shared/poseHold.js';
+import { claimTimeline, constraintToSetup } from './cores.js';
+import { degreesOf } from './groupD8.js';
+import type { SlotHolderTransform } from './holder.js';
+import type { PixiSpineRuntime } from './runtimes.js';
+import { createSlotObjects } from './slotObjects.js';
 import {
     SHAPE_FACTORIES,
     type PixiSpineAnimation,
@@ -42,8 +42,8 @@ import {
     type PixiSpineBoundingBoxAttachment,
     type PixiSpineVertexAttachment,
     type PixiSpineTimeline,
-} from './types';
-import { onSpineUpdate } from './updateHooks';
+} from './types.js';
+import { onSpineUpdate } from './updateHooks.js';
 
 // Attachment and draw-order timelines keep their values beside `frames`. 3.x stores a timeline's
 // stride as its class's `ENTRIES`, and its curves only ease time; from 4.0 a bezier keeps value

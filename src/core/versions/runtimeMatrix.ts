@@ -1,5 +1,5 @@
-import type { PixiMajor, SpineRuntimeInfo } from '../../engine/Engine';
-import { compareMinors } from './minorOf';
+import type { PixiMajor, SpineRuntimeInfo } from '../../engine/Engine.js';
+import { compareMinors } from './minorOf.js';
 
 /**
  * The port family that drives a runtime: pixi-spine 1.x/2.x (one `PIXI.spine` per page), the

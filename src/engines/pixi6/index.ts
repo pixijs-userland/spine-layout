@@ -1,6 +1,6 @@
-import { compareMinors } from '../../core/versions/minorOf';
-import type { RuntimePin } from '../../core/versions/pickRuntime';
-import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix';
+import { compareMinors } from '../../core/versions/minorOf.js';
+import type { RuntimePin } from '../../core/versions/pickRuntime.js';
+import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix.js';
 import type {
     DisplayPort,
     Engine,
@@ -10,10 +10,10 @@ import type {
     SpineRuntimeAdapter,
     SpineRuntimeInfo,
     TextPort,
-} from '../../engine/Engine';
-import type { SkeletonSource } from '../../engine/runtime';
-import { lazyRuntime, pixiSpineAdapters, type SpineRuntime } from '../../runtimes/adapters';
-import { discoverGlobalRuntimes } from '../../runtimes/discover';
+} from '../../engine/Engine.js';
+import type { SkeletonSource } from '../../engine/runtime.js';
+import { lazyRuntime, pixiSpineAdapters, type SpineRuntime } from '../../runtimes/adapters.js';
+import { discoverGlobalRuntimes } from '../../runtimes/discover.js';
 import {
     createLegacyPorts,
     type LegacyAssetsRegistry,
@@ -21,11 +21,11 @@ import {
     type LegacyParticles,
     type LegacyPortsOptions,
     type LegacyTexture,
-} from '../legacy';
-import type { PixiSpineRuntime } from '../pixiSpine';
-import { createCompositeSpinePort } from '../shared/compositeSpinePort';
-import type { Exports } from '../shared/exports';
-import type { Pixi6Namespace, Pixi6Particles, Pixi6Spine, Pixi6Types } from './types';
+} from '../legacy/index.js';
+import type { PixiSpineRuntime } from '../pixiSpine/index.js';
+import { createCompositeSpinePort } from '../shared/compositeSpinePort.js';
+import type { Exports } from '../shared/exports.js';
+import type { Pixi6Namespace, Pixi6Particles, Pixi6Spine, Pixi6Types } from './types.js';
 
 type Pixi6Adapter = SpineRuntimeAdapter<Pixi6Types>;
 
@@ -263,4 +263,4 @@ export function createPixi6Engine(
     };
 }
 
-export type * from './types';
+export type * from './types.js';

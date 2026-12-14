@@ -6,8 +6,8 @@ import type {
     SkeletonSource,
     SlotLike,
     AnimationStateLike,
-} from './runtime';
-import type { TextsJsonEntry } from '../core/config/types';
+} from './runtime.js';
+import type { TextsJsonEntry } from '../core/config/types.js';
 
 /**
  * Everything the layout core needs from a rendering stack, as one object with five ports.

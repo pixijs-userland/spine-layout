@@ -1,4 +1,4 @@
-import type { EngineTypes } from '../engine/Engine';
+import type { EngineTypes } from '../engine/Engine.js';
 
 export type SkeletonOf<T extends EngineTypes> = T['Spine']['skeleton'];
 export type SlotOf<T extends EngineTypes> = SkeletonOf<T>['slots'][number];

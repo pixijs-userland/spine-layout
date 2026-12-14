@@ -1,12 +1,12 @@
-import type { SlotHolderTransform } from './holder';
+import type { SlotHolderTransform } from './holder.js';
 import type {
     PixiSpineContainer,
     PixiSpineDisplayClasses,
     PixiSpineMatrix,
     PixiSpineSlot,
     PixiSpineView,
-} from './types';
-import { onSpineUpdate } from './updateHooks';
+} from './types.js';
+import { onSpineUpdate } from './updateHooks.js';
 
 type SlotObject = {
     child: PixiSpineContainer;

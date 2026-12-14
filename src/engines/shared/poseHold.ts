@@ -1,4 +1,4 @@
-import type { PoseHold } from '../../engine/Engine';
+import type { PoseHold } from '../../engine/Engine.js';
 
 /**
  * The values a timeline keys when every frame keys the same ones. `frames` holds `entries`

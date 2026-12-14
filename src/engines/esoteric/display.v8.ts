@@ -1,7 +1,7 @@
-import type { SkeletonDataLike } from '../../engine/runtime';
-import { pruneDuplicateSpineLoaders } from './assets';
-import { esotericMinorOf } from './core';
-import { ensureSpinePipe, registerSpinePipe } from './pipes';
+import type { SkeletonDataLike } from '../../engine/runtime.js';
+import { pruneDuplicateSpineLoaders } from './assets.js';
+import { esotericMinorOf } from './core.js';
+import { ensureSpinePipe, registerSpinePipe } from './pipes.js';
 import type {
     DisplayShim,
     EsotericClasses,
@@ -9,7 +9,7 @@ import type {
     EsotericSpine,
     PipeRendererLike,
     PixiV8Like,
-} from './types';
+} from './types.js';
 
 type Collect = (instructionSet: unknown, renderer: PipeRendererLike, layer: unknown) => void;
 

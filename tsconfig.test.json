@@ -2,6 +2,9 @@
     "extends": "./tsconfig.base.json",
     "compilerOptions": {
         "composite": false,
+        // Tests are never emitted: Vitest resolves them, so they may import without extensions.
+        "module": "ESNext",
+        "moduleResolution": "bundler",
         "rootDir": ".",
         "noEmit": true,
         "types": ["node"]

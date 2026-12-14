@@ -1,4 +1,4 @@
-import type { PixiMajor } from './Engine';
+import type { PixiMajor } from './Engine.js';
 
 export interface UnsupportedSpineVersion {
     /** The skeleton's file, where the caller knows it. */

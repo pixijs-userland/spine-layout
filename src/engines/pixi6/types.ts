@@ -6,13 +6,13 @@ import type {
     LegacyText,
     LegacyTexture,
     LegacyTypes,
-} from '../legacy';
+} from '../legacy/index.js';
 import type {
     PixiSpineContainer,
     PixiSpineDisplayClasses,
     PixiSpineTypes,
     PixiSpineView,
-} from '../pixiSpine';
+} from '../pixiSpine/index.js';
 
 type HitArea = PixiSpineContainer['hitArea'];
 

@@ -1,4 +1,4 @@
-export { esotericRuntime, type EsotericRuntime } from '../engines/esoteric/runtime';
+export { esotericRuntime, type EsotericRuntime } from '../engines/esoteric/runtime.js';
 export {
     minorOfRuntime,
     pixiSpineLegacy,
@@ -6,7 +6,7 @@ export {
     type PixiSpineAdapterOptions,
     type PixiSpineMinor,
     type PixiSpineRuntime,
-} from '../engines/pixiSpine/runtimes';
+} from '../engines/pixiSpine/runtimes.js';
 export {
     esotericAdapter,
     lazyRuntime,
@@ -17,6 +17,6 @@ export {
     type RuntimeAdapterOptions,
     type RuntimeHost,
     type SpineRuntime,
-} from './adapters';
-export { discoverGlobalRuntimes } from './discover';
-export type { LazySpineRuntimeAdapter, SpineRuntimeAdapter } from '../engine/Engine';
+} from './adapters.js';
+export { discoverGlobalRuntimes } from './discover.js';
+export type { LazySpineRuntimeAdapter, SpineRuntimeAdapter } from '../engine/Engine.js';

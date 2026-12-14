@@ -10,4 +10,4 @@ export {
     type PlayOptions,
     type SoundSettings,
     type SoundSource,
-} from './core/controllers/Sounds.controller';
+} from './core/controllers/Sounds.controller.js';

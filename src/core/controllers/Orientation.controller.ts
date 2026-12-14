@@ -1,9 +1,9 @@
-import { LOG } from '../config/logs';
-import { parcePointers } from '../config/parcePointers';
-import type { Orientation } from '../config/types';
-import { log } from '../utils/Log';
-import type { EngineTypes } from '../../engine/Engine';
-import type { AnimationsController } from './Animations.controller';
+import { LOG } from '../config/logs.js';
+import { parcePointers } from '../config/parcePointers.js';
+import type { Orientation } from '../config/types.js';
+import { log } from '../utils/Log.js';
+import type { EngineTypes } from '../../engine/Engine.js';
+import type { AnimationsController } from './Animations.controller.js';
 
 type Size = { width: number; height: number };
 

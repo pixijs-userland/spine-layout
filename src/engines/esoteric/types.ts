@@ -6,8 +6,8 @@ import type {
     PoseScope,
     SpineLike,
     TextLike,
-} from '../../engine/Engine';
-import type { SkeletonDataLike, SkeletonLike, SlotLike, BoneLike } from '../../engine/runtime';
+} from '../../engine/Engine.js';
+import type { SkeletonDataLike, SkeletonLike, SlotLike, BoneLike } from '../../engine/runtime.js';
 
 export type EsotericMinor = '4.2' | '4.3';
 

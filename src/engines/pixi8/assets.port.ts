@@ -1,5 +1,5 @@
 import { Assets } from 'pixi.js';
-import type { AssetsPort } from '../../engine/Engine';
+import type { AssetsPort } from '../../engine/Engine.js';
 
 export const assetsPort: AssetsPort = {
     get: <A = unknown>(alias: string) => Assets.get<A>(alias),

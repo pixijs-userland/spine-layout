@@ -1,9 +1,9 @@
-import type { Engine, EngineTypes, PointLike } from '../../engine/Engine';
-import type { SpineID } from '../config/types';
-import type { BoneDataOf, SlotDataOf, SlotOf } from '../types';
-import { LOG } from '../config/logs';
-import { log } from '../utils/Log';
-import type { AnimationsController } from './Animations.controller';
+import type { Engine, EngineTypes, PointLike } from '../../engine/Engine.js';
+import type { SpineID } from '../config/types.js';
+import type { BoneDataOf, SlotDataOf, SlotOf } from '../types.js';
+import { LOG } from '../config/logs.js';
+import { log } from '../utils/Log.js';
+import type { AnimationsController } from './Animations.controller.js';
 
 export class SpineController<T extends EngineTypes = EngineTypes> {
     constructor(

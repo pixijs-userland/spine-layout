@@ -1,14 +1,14 @@
 import { Assets, Cache, ExtensionType, extensions } from 'pixi.js';
-import { skeletonVersion } from '../../core/utils/skeletonVersion';
-import { pickRuntime, type RuntimePin } from '../../core/versions/pickRuntime';
-import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix';
+import { skeletonVersion } from '../../core/utils/skeletonVersion.js';
+import { pickRuntime, type RuntimePin } from '../../core/versions/pickRuntime.js';
+import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix.js';
 import type {
     Engine,
     LazySpineRuntimeAdapter,
     SpineRuntimeAdapter,
     SpineRuntimeInfo,
-} from '../../engine/Engine';
-import { isBinarySkeleton, type SkeletonSource } from '../../engine/runtime';
+} from '../../engine/Engine.js';
+import { isBinarySkeleton, type SkeletonSource } from '../../engine/runtime.js';
 import {
     coreShimFor,
     createEsotericSpinePort,
@@ -19,12 +19,12 @@ import {
     type EsotericModule,
     type EsotericRuntime,
     type PixiV8Like,
-} from '../esoteric';
-import { createCompositeSpinePort } from '../shared/compositeSpinePort';
-import { assetsPort } from './assets.port';
-import { createDisplayPort } from './display.port';
-import { textPort } from './text.port';
-import type { Pixi8Spine, Pixi8Types } from './types';
+} from '../esoteric/index.js';
+import { createCompositeSpinePort } from '../shared/compositeSpinePort.js';
+import { assetsPort } from './assets.port.js';
+import { createDisplayPort } from './display.port.js';
+import { textPort } from './text.port.js';
+import type { Pixi8Spine, Pixi8Types } from './types.js';
 
 /** A spine-pixi-v8 runtime loaded once an export first needs it, by `SpinePort.prepare`. */
 export interface LazyEsotericRuntime {

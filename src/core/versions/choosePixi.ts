@@ -1,9 +1,9 @@
-import type { PixiMajor, SpineRuntimeInfo } from '../../engine/Engine';
-import { UnsupportedSpineVersionError } from '../../engine/errors';
-import { compareMinors, minorOf } from './minorOf';
-import { oneSpineVersion } from './oneSpineVersion';
-import { pickRuntime, pixiMajorsFor, type PickOptions, type RuntimePin } from './pickRuntime';
-import { DEFAULT_PIXI, ONE_RUNTIME_PER_PAGE, PIXI_MAJORS, runtimesOf } from './runtimeMatrix';
+import type { PixiMajor, SpineRuntimeInfo } from '../../engine/Engine.js';
+import { UnsupportedSpineVersionError } from '../../engine/errors.js';
+import { compareMinors, minorOf } from './minorOf.js';
+import { oneSpineVersion } from './oneSpineVersion.js';
+import { pickRuntime, pixiMajorsFor, type PickOptions, type RuntimePin } from './pickRuntime.js';
+import { DEFAULT_PIXI, ONE_RUNTIME_PER_PAGE, PIXI_MAJORS, runtimesOf } from './runtimeMatrix.js';
 
 export interface ExportVersion {
     file: string;

@@ -1,11 +1,11 @@
 import type { Spine } from '@esotericsoftware/spine-pixi-v8';
 import type { Container } from 'pixi.js';
-import type { Engine } from '../../engine/Engine';
-import type { SpineLayoutOptions } from '../../core/config/types';
-import { SpineLayoutCore } from '../../core/SpineLayout';
-import { sounds } from '../../core/controllers/Sounds.controller';
-import { pixi8Engine } from './index';
-import type { Pixi8Spine, Pixi8Types } from './types';
+import type { Engine } from '../../engine/Engine.js';
+import type { SpineLayoutOptions } from '../../core/config/types.js';
+import { SpineLayoutCore } from '../../core/SpineLayout.js';
+import { sounds } from '../../core/controllers/Sounds.controller.js';
+import { pixi8Engine } from './index.js';
+import type { Pixi8Spine, Pixi8Types } from './types.js';
 
 export type SpineLayoutPixi8Options<S extends Pixi8Spine = Spine> = SpineLayoutOptions & {
     engine?: Engine<Pixi8Types<S>>;

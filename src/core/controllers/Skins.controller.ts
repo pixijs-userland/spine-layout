@@ -1,5 +1,5 @@
-import type { Engine, EngineTypes } from '../../engine/Engine';
-import type { SpineID } from '../config/types';
+import type { Engine, EngineTypes } from '../../engine/Engine.js';
+import type { SpineID } from '../config/types.js';
 
 export class SkinsController<T extends EngineTypes = EngineTypes> {
     private skins: Map<SpineID, string[]> = new Map();

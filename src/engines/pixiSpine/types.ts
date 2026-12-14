@@ -1,4 +1,4 @@
-import type { ContainerLike, EngineTypes, PointLike, SpineLike } from '../../engine/Engine';
+import type { ContainerLike, EngineTypes, PointLike, SpineLike } from '../../engine/Engine.js';
 import type {
     AnimationLike,
     AnimationStateLike,
@@ -9,7 +9,7 @@ import type {
     SkinLike,
     SlotDataLike,
     SlotLike,
-} from '../../engine/runtime';
+} from '../../engine/runtime.js';
 
 export interface PixiSpineMatrix {
     a: number;

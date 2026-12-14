@@ -1,14 +1,14 @@
-import { skeletonVersion } from '../../core/utils/skeletonVersion';
-import { pickRuntime, type RuntimePin } from '../../core/versions/pickRuntime';
-import { applyPrePasses } from '../../core/versions/prePasses';
-import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix';
+import { skeletonVersion } from '../../core/utils/skeletonVersion.js';
+import { pickRuntime, type RuntimePin } from '../../core/versions/pickRuntime.js';
+import { applyPrePasses } from '../../core/versions/prePasses.js';
+import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix.js';
 import type {
     BonePose,
     EngineTypes,
     PoseHold,
     SpinePort,
     SpineRuntimeInfo,
-} from '../../engine/Engine';
+} from '../../engine/Engine.js';
 import {
     followsAttachment,
     isBinarySkeleton,
@@ -16,11 +16,11 @@ import {
     type SkeletonDataLike,
     type SkeletonSource,
     type SlotLike,
-} from '../../engine/runtime';
-import { createHookSet } from '../shared/hookSet';
-import { framesHold, listHold } from '../shared/poseHold';
-import { adoptAtlas, isAtlas } from './assets';
-import { esotericMinorOf, esotericPixiOf } from './core';
+} from '../../engine/runtime.js';
+import { createHookSet } from '../shared/hookSet.js';
+import { framesHold, listHold } from '../shared/poseHold.js';
+import { adoptAtlas, isAtlas } from './assets.js';
+import { esotericMinorOf, esotericPixiOf } from './core.js';
 import type {
     AtlasLike,
     CoreShim,
@@ -29,7 +29,7 @@ import type {
     EsotericModule,
     EsotericSpine,
     EsotericTypes,
-} from './types';
+} from './types.js';
 
 export interface EsotericPortOptions {
     SP: EsotericModule;

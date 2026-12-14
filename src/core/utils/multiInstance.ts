@@ -1,4 +1,4 @@
-import { parcePointers } from '../config/parcePointers';
+import { parcePointers } from '../config/parcePointers.js';
 
 /** `spine_reel_1`: a pointer naming one numbered instance of a base. */
 const NAMED_INSTANCE = /^(.+)_\d+$/;

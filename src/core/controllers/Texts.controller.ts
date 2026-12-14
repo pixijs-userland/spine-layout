@@ -1,16 +1,16 @@
-import type { BitmapInk, Engine, EngineTypes } from '../../engine/Engine';
-import type { SlotDataLike } from '../../engine/runtime';
-import type { TextStyleOf, TextStyleOptionsOf } from '../types';
+import type { BitmapInk, Engine, EngineTypes } from '../../engine/Engine.js';
+import type { SlotDataLike } from '../../engine/runtime.js';
+import type { TextStyleOf, TextStyleOptionsOf } from '../types.js';
 import type {
     SpineID,
     TextSetOptions,
     TextsJson,
     TextsJsonBitmapTextEntry,
     TextsJsonEntry,
-} from '../config/types';
-import { parcePointers } from '../config/parcePointers';
-import { findNumber, formatNumber } from '../utils/numberText';
-import type { AnimationsController } from './Animations.controller';
+} from '../config/types.js';
+import { parcePointers } from '../config/parcePointers.js';
+import { findNumber, formatNumber } from '../utils/numberText.js';
+import type { AnimationsController } from './Animations.controller.js';
 
 /**
  * How much of an em the ink of a word covers, near enough — what turns the glyph height

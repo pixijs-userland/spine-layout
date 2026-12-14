@@ -1,4 +1,4 @@
-import type { ManifestAssetLike, ManifestLike } from '../config/types';
+import type { ManifestAssetLike, ManifestLike } from '../config/types.js';
 
 type Bundle = ManifestLike['bundles'][number];
 

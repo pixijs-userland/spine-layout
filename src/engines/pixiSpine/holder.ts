@@ -1,4 +1,4 @@
-import type { PixiSpineContainer, PixiSpineMatrix, PixiSpineTransform } from './types';
+import type { PixiSpineContainer, PixiSpineMatrix, PixiSpineTransform } from './types.js';
 
 /**
  * How a slot object's holder takes an arbitrary matrix — the inverse of its slot container's,

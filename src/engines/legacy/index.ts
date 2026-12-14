@@ -1,7 +1,7 @@
-import type { DisplayPort, ParticlesPort, PointLike } from '../../engine/Engine';
-import { createAssetsPort, type LegacyAssetsRegistry } from './assets.port';
-import { legacyCompat, type LegacyCompat } from './compat';
-import { createDisplayPort } from './display.port';
+import type { DisplayPort, ParticlesPort, PointLike } from '../../engine/Engine.js';
+import { createAssetsPort, type LegacyAssetsRegistry } from './assets.port.js';
+import { legacyCompat, type LegacyCompat } from './compat.js';
+import { createDisplayPort } from './display.port.js';
 import type {
     LegacyContainer,
     LegacyLoader,
@@ -10,9 +10,9 @@ import type {
     LegacySpine,
     LegacyTypes,
     SpineShapes,
-} from './legacy.types';
-import { createParticlesPort } from './particles.port';
-import { createTextPort, type LegacyTextPort } from './text.port';
+} from './legacy.types.js';
+import { createParticlesPort } from './particles.port.js';
+import { createTextPort, type LegacyTextPort } from './text.port.js';
 
 export interface LegacyPortsOptions<S extends LegacySpine = LegacySpine> {
     /** v4–v6: its interaction manager reports every pointer move, hit or not. */
@@ -76,7 +76,7 @@ export function createLegacyPorts<S extends LegacySpine = LegacySpine>(
     };
 }
 
-export { legacyCompat, type BitmapLayoutRule, type LegacyCompat } from './compat';
-export type { LegacyAssetsPort, LegacyAssetsRegistry } from './assets.port';
-export type { LegacyTextCapabilities, LegacyTextPort } from './text.port';
-export type * from './legacy.types';
+export { legacyCompat, type BitmapLayoutRule, type LegacyCompat } from './compat.js';
+export type { LegacyAssetsPort, LegacyAssetsRegistry } from './assets.port.js';
+export type { LegacyTextCapabilities, LegacyTextPort } from './text.port.js';
+export type * from './legacy.types.js';

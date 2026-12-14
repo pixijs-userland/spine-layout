@@ -1,5 +1,5 @@
-export { compareMinors, minorOf } from './minorOf';
-export { oneSpineVersion, type VersionedFile } from './oneSpineVersion';
+export { compareMinors, minorOf } from './minorOf.js';
+export { oneSpineVersion, type VersionedFile } from './oneSpineVersion.js';
 export {
     DEFAULT_PIXI,
     JSON_ONLY_MINORS,
@@ -9,8 +9,8 @@ export {
     runtimesOf,
     type RuntimeMatrixEntry,
     type SpineRuntimeFamily,
-} from './runtimeMatrix';
-export { applyPrePasses, PRE_PASSES, type PrePass } from './prePasses';
+} from './runtimeMatrix.js';
+export { applyPrePasses, PRE_PASSES, type PrePass } from './prePasses.js';
 export {
     constraintLists,
     pickRuntime,
@@ -19,7 +19,7 @@ export {
     type RuntimePick,
     type RuntimePin,
     UNVERSIONED,
-} from './pickRuntime';
+} from './pickRuntime.js';
 export {
     choosePixi,
     type ExportVersion,
@@ -27,4 +27,4 @@ export {
     type PixiChoice,
     type PixiChoiceReason,
     type ProjectPin,
-} from './choosePixi';
+} from './choosePixi.js';

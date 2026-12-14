@@ -1,24 +1,24 @@
-import { skeletonVersion } from '../../core/utils/skeletonVersion';
-import { compareMinors } from '../../core/versions/minorOf';
-import { pickRuntime, type RuntimePin } from '../../core/versions/pickRuntime';
-import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix';
+import { skeletonVersion } from '../../core/utils/skeletonVersion.js';
+import { compareMinors } from '../../core/versions/minorOf.js';
+import { pickRuntime, type RuntimePin } from '../../core/versions/pickRuntime.js';
+import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix.js';
 import type {
     Engine,
     LazySpineRuntimeAdapter,
     SpinePort,
     SpineRuntimeAdapter,
     SpineRuntimeInfo,
-} from '../../engine/Engine';
-import { isBinarySkeleton, type SkeletonDataLike, type SkeletonSource } from '../../engine/runtime';
+} from '../../engine/Engine.js';
+import { isBinarySkeleton, type SkeletonDataLike, type SkeletonSource } from '../../engine/runtime.js';
 import {
     discoverGlobalRuntimes,
     lazyRuntime,
     runtimeAdapters,
     type RuntimeHost,
     type SpineRuntime,
-} from '../../runtimes';
-import type { PixiV7Like } from '../esoteric';
-import { isAtlas } from '../esoteric/assets';
+} from '../../runtimes/index.js';
+import type { PixiV7Like } from '../esoteric/index.js';
+import { isAtlas } from '../esoteric/assets.js';
 import {
     createLegacyPorts,
     type LegacyAssetsPort,
@@ -28,10 +28,10 @@ import {
     type LegacyParticles,
     type LegacyTexture,
     type LegacyTypes,
-} from '../legacy';
-import type { PixiSpineDisplayClasses } from '../pixiSpine';
-import { createCompositeSpinePort, type CompositeSpinePort } from '../shared/compositeSpinePort';
-import type { Exports } from '../shared/exports';
+} from '../legacy/index.js';
+import type { PixiSpineDisplayClasses } from '../pixiSpine/index.js';
+import { createCompositeSpinePort, type CompositeSpinePort } from '../shared/compositeSpinePort.js';
+import type { Exports } from '../shared/exports.js';
 
 export type Pixi7Types = LegacyTypes;
 

@@ -1,4 +1,4 @@
-import type { Engine } from '../engine/Engine';
+import type { Engine } from '../engine/Engine.js';
 
 /**
  * The base of the layout, which makes the layout an instance of the engine's own container

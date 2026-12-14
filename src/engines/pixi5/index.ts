@@ -1,8 +1,8 @@
-import type { RuntimePin } from '../../core/versions/pickRuntime';
-import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix';
-import type { Engine, SpinePort } from '../../engine/Engine';
-import { pixiSpineAdapters, type PixiSpinePixi, type SpineRuntime } from '../../runtimes/adapters';
-import { discoverGlobalRuntimes } from '../../runtimes/discover';
+import type { RuntimePin } from '../../core/versions/pickRuntime.js';
+import { RUNTIME_MATRIX } from '../../core/versions/runtimeMatrix.js';
+import type { Engine, SpinePort } from '../../engine/Engine.js';
+import { pixiSpineAdapters, type PixiSpinePixi, type SpineRuntime } from '../../runtimes/adapters.js';
+import { discoverGlobalRuntimes } from '../../runtimes/discover.js';
 import {
     createLegacyPorts,
     type LegacyAssetsPort,
@@ -13,15 +13,15 @@ import {
     type LegacySpine,
     type LegacyTexture,
     type LegacyTypes,
-} from '../legacy';
+} from '../legacy/index.js';
 import type {
     PixiSpineContainer,
     PixiSpineLegacyNamespace,
     PixiSpineRuntime,
     PixiSpineTexture,
     PixiSpineView,
-} from '../pixiSpine';
-import { createCompositeSpinePort } from '../shared/compositeSpinePort';
+} from '../pixiSpine/index.js';
+import { createCompositeSpinePort } from '../shared/compositeSpinePort.js';
 
 export type Pixi5Spine = LegacySpine & PixiSpineView;
 

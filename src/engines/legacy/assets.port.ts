@@ -1,11 +1,11 @@
-import type { AssetsPort } from '../../engine/Engine';
-import type { LegacyCompat } from './compat';
+import type { AssetsPort } from '../../engine/Engine.js';
+import type { LegacyCompat } from './compat.js';
 import type {
     LegacyLoader,
     LegacyLoaderResource,
     LegacyNamespace,
     LegacyTexture,
-} from './legacy.types';
+} from './legacy.types.js';
 
 export interface LegacyAssetsPort extends AssetsPort {
     /** Holds `value` under `alias` for a page with no loader behind it — the editor. */

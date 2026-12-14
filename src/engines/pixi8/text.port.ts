@@ -8,8 +8,8 @@ import {
     bitmapFontXMLStringParser,
     type Texture,
 } from 'pixi.js';
-import type { TextPort } from '../../engine/Engine';
-import type { Pixi8Types } from './types';
+import type { TextPort } from '../../engine/Engine.js';
+import type { Pixi8Types } from './types.js';
 
 type AnyText = Text | BitmapText;
 
