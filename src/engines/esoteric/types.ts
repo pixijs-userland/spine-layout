@@ -181,7 +181,7 @@ export interface SlotPoseLike {
 export interface CoreShim {
     readonly minor: EsotericMinor;
     /** The bone's own pose, which animations and the layout write. */
-    local(bone: BoneLike): PointLike;
+    local(bone: BoneLike): PointLike & { scaleX: number; scaleY: number };
     /** The pose the bone was drawn with, after constraints. */
     world(bone: BoneLike): WorldPoseLike;
     boneSetup(bone: BoneLike): PointLike;

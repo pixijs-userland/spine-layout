@@ -403,6 +403,39 @@ export function engineContract(name: string, load: () => Promise<Engine>, minor?
                 );
             });
 
+            it('beforeAnimations', async () => {
+                await setUp();
+                order(
+                    (spine, hook) => engine.spine.beforeAnimations(spine, hook),
+                    (spine) => engine.spine.update(spine, 0.1),
+                );
+            });
+
+            it('exposes local scale before animation and applies it before world transforms', async () => {
+                await setUp();
+                const spine = create();
+                const bone = spine.skeleton.findBone('bone_a')!;
+                const pose = engine.spine.bonePose(bone);
+                pose.scaleX = -2;
+                pose.scaleY = 3;
+                let observed = false;
+                const before = engine.spine.beforeAnimations(spine, () => {
+                    expect(pose.scaleX).toBe(-2);
+                    expect(pose.scaleY).toBe(3);
+                    observed = true;
+                });
+                const after = engine.spine.beforeWorldTransforms(spine, () => {
+                    pose.scaleX = -1;
+                    pose.scaleY = 1.5;
+                });
+                engine.spine.update(spine, 0);
+                expect(observed).toBe(true);
+                expect(pose.scaleX).toBe(-1);
+                expect(pose.scaleY).toBe(1.5);
+                before();
+                after();
+            });
+
             it('beforeWorldTransforms', async () => {
                 await setUp();
                 order(

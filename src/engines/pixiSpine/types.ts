@@ -62,6 +62,8 @@ export interface PixiSpineBoneData extends BoneDataLike {
 }
 
 export interface PixiSpineBone extends BoneLike {
+    scaleX: number;
+    scaleY: number;
     data: PixiSpineBoneData;
     parent: PixiSpineBone | null;
     x: number;

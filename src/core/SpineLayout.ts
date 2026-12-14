@@ -26,6 +26,7 @@ import { TextsController } from './controllers/Texts.controller.js';
 import { ParticlesController } from './controllers/Particles.controller.js';
 import { SceneController } from './controllers/Scene.controller.js';
 import { SpineController } from './controllers/Spine.controller.js';
+import { BoneLayoutController } from './controllers/BoneLayout.controller.js';
 import { PointerController } from './controllers/Pointer.controller.js';
 import { OrientationController } from './controllers/Orientation.controller.js';
 import { LayoutHost } from './LayoutHost.js';
@@ -69,6 +70,7 @@ export class SpineLayoutCore<T extends EngineTypes = EngineTypes> extends Layout
     #particles: ParticlesController<T>;
     #spine: SpineController<T>;
     #scene: SceneController<T>;
+    #boneLayout: BoneLayoutController<T>;
     #pointer: PointerController<T>;
     #orientation: OrientationController<T>;
     /** Bumped by every reset, so a build that waited on `prepare` sees the layout moved on. */
@@ -106,6 +108,7 @@ export class SpineLayoutCore<T extends EngineTypes = EngineTypes> extends Layout
             this.#spine,
             options,
         );
+        this.#boneLayout = new BoneLayoutController(engine, this.#spines);
         this.#pointer = new PointerController(engine, this.#spines, this.view);
         this.#orientation = new OrientationController(this.#animations);
 
@@ -151,6 +154,9 @@ export class SpineLayoutCore<T extends EngineTypes = EngineTypes> extends Layout
     }
     get spine(): SpineController<T> {
         return this.#spine;
+    }
+    get boneLayout(): BoneLayoutController<T> {
+        return this.#boneLayout;
     }
     get pointer(): PointerController<T> {
         return this.#pointer;
@@ -729,6 +735,7 @@ export class SpineLayoutCore<T extends EngineTypes = EngineTypes> extends Layout
         // while the spines they hang off still exist
         this.#scene.clear();
         this.#particles.clear();
+        this.#boneLayout.clear();
         this.#pointer.clear();
         this.#texts.clear();
         this.#animations.clear(options);

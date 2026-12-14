@@ -24,3 +24,8 @@ export {
 export type * from './engine/Engine.js';
 export type * from './engine/runtime.js';
 export { isBinarySkeleton } from './engine/runtime.js';
+
+export {
+    BoneLayoutController,
+    type BoneLayoutOptions,
+} from './core/controllers/BoneLayout.controller.js';

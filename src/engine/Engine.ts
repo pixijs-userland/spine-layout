@@ -131,6 +131,8 @@ export interface TextLike extends ContainerLike {
  * landed in the world, and the way back from world space to its parent's.
  */
 export interface BonePose extends PointLike {
+    scaleX: number;
+    scaleY: number;
     readonly worldX: number;
     readonly worldY: number;
     /**
@@ -222,6 +224,9 @@ export interface SpinePort<T extends EngineTypes> {
 
     /** `data` is the skeleton the animation belongs to: 4.2 and older index constraints per type. */
     claimOf(animation: AnimationLike, data: SkeletonDataLike): PoseClaimEntry[];
+
+    /** Runs before animation application, including updates with no active tracks. */
+    beforeAnimations(spine: T['Spine'], hook: () => void): () => void;
 
     /**
      * Runs `hook` after the animations are applied and before the world transforms are

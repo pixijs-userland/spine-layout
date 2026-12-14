@@ -292,6 +292,8 @@ export function createFakeSpine(options: FakeSpineOptions = {}): FakeSpine {
             },
             parent: null,
             pose: {
+                scaleX: 1,
+                scaleY: 1,
                 x: bone.setupX ?? 0,
                 y: bone.setupY ?? 0,
                 worldX: bone.worldX ?? 0,

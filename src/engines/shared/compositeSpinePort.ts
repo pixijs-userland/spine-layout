@@ -234,6 +234,7 @@ export function createCompositeSpinePort<T extends EngineTypes = EngineTypes>(
 
         claimOf: (animation, data) => portOf(data, 'skeleton data').claimOf(animation, data),
 
+        beforeAnimations: (spine, hook) => portOf(spine, 'spine').beforeAnimations(spine, hook),
         beforeWorldTransforms: (spine, hook) =>
             portOf(spine, 'spine').beforeWorldTransforms(spine, hook),
         onUpdate: (spine, hook) => portOf(spine, 'spine').onUpdate(spine, hook),
