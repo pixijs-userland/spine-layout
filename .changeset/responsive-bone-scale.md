@@ -11,3 +11,5 @@ Add width/contain fitting of stable authored envelopes, bounds alignment, remain
 Allow independent local pivots, fractional viewport regions and sibling-relative scale caps, so components can keep a shared size baseline without following each other's position.
 
 Add maxWidth and fitting size ceilings, authored offsets scaled with a fitted sibling, and validation without replacing the active document.
+
+Allow bindings to be disabled and re-enabled without discarding their settings. Verify the exported JSON Schema using JSON import attributes in the packed-package ESM check.
