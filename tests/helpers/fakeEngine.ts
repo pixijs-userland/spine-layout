@@ -292,6 +292,12 @@ export function createFakeSpine(options: FakeSpineOptions = {}): FakeSpine {
             },
             parent: null,
             pose: {
+                rotation: 0,
+                shearX: 0,
+                shearY: 0,
+                localToSkeleton: (point) => point,
+                scaleX: 1,
+                scaleY: 1,
                 x: bone.setupX ?? 0,
                 y: bone.setupY ?? 0,
                 worldX: bone.worldX ?? 0,

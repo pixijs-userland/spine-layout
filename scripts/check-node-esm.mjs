@@ -29,7 +29,7 @@ writeFileSync(
     `let failed = false;
 for (const specifier of ${JSON.stringify(specifiers)}) {
     try {
-        await import(specifier);
+        await import(specifier, specifier.endsWith('.json') ? { with: { type: 'json' } } : undefined);
         console.log(\`ok   \${specifier}\`);
     } catch (error) {
         failed = true;

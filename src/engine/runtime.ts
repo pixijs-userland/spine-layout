@@ -86,6 +86,7 @@ export interface AnimationStateListenerLike {
 }
 
 export interface AnimationStateLike {
+    apply(skeleton: SkeletonLike): unknown;
     data: { skeletonData: SkeletonDataLike };
     tracks: (TrackEntryLike | null | undefined)[];
     timeScale: number;

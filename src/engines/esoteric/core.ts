@@ -70,6 +70,11 @@ interface Sequence {
 type Reset = { setToSetupPose(): void };
 
 interface Bone42 extends BoneLike, PointLike, WorldPoseLike, Reset {
+    rotation: number;
+    shearX: number;
+    shearY: number;
+    scaleX: number;
+    scaleY: number;
     data: BoneLike['data'] & PointLike;
 }
 
@@ -234,7 +239,13 @@ export function createCore42(SP: EsotericModule): CoreShim {
     };
 }
 
-interface Pose43 extends PointLike, WorldPoseLike {}
+interface Pose43 extends PointLike, WorldPoseLike {
+    rotation: number;
+    shearX: number;
+    shearY: number;
+    scaleX: number;
+    scaleY: number;
+}
 
 interface Bone43 extends BoneLike {
     pose: Pose43;

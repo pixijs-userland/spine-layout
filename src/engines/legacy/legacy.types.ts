@@ -2,6 +2,7 @@ import type {
     ContainerLike,
     EngineTypes,
     PointLike,
+    RectLike,
     SpineLike,
     SpinePort,
     TextLike,
@@ -37,6 +38,7 @@ export interface LegacyPointerEvent {
 export type LegacyListener = (event: LegacyPointerEvent) => void;
 
 export interface LegacyContainer extends ContainerLike {
+    getLocalBounds(): RectLike;
     parent: LegacyContainer | null;
     children: LegacyContainer[];
     name: string | null;

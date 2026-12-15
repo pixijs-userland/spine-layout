@@ -1,0 +1,611 @@
+import type { BonePose, Engine, EngineTypes, PointLike, RectLike } from '../../engine/Engine.js';
+import type { BoneLike, SlotLike } from '../../engine/runtime.js';
+import type { SpineID } from '../config/types.js';
+import type {
+    BoneLayoutBounds,
+    BoneLayoutLength,
+    BoneLayoutOptions,
+    BoneLayoutSettings,
+} from '../config/boneLayout.js';
+import { coverScale, fitReference, transformedBounds } from '../utils/boneLayoutMath.js';
+export type { BoneLayoutOptions, BoneLayoutSettings } from '../config/boneLayout.js';
+
+type Binding = {
+    bone: BoneLike;
+    pose: BonePose;
+    setup: PointLike;
+    options: BoneLayoutOptions;
+    bounds?: RectLike;
+    clampBounds?: RectLike;
+    slot?: SlotLike;
+    factor: number;
+    active: boolean;
+    saved?: { x: number; y: number; scaleX: number; scaleY: number };
+    result?: { x: number; y: number; scaleX: number; scaleY: number };
+};
+type SpineBindings = { bones: Map<string, Binding>; unhook: () => void };
+
+/** Responsive bone poses, composed between animation application and world transforms. */
+export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
+    private bindings = new Map<SpineID, SpineBindings>();
+    private viewports = new Map<string, RectLike>();
+    private height = 0;
+
+    constructor(
+        private engine: Engine<T>,
+        private spines: Map<SpineID, T['Spine']>,
+    ) {}
+
+    configure(settings: BoneLayoutSettings): void {
+        this.validateSettings(settings);
+        this.clearBindings();
+        for (const { spine, bone, ...options } of settings.bindings) this.set(spine, bone, options);
+    }
+
+    validateSettings(settings: BoneLayoutSettings): void {
+        if (settings?.version !== 1 || !Array.isArray(settings.bindings)) {
+            throw new Error('Bone layout settings require version 1 and a bindings array');
+        }
+        const seen = new Set<string>();
+        // Validate the entire replacement before disturbing the current scene.
+        for (const entry of settings.bindings) {
+            const key = `${entry.spine}/${entry.bone}`;
+            if (seen.has(key)) throw new Error(`Duplicate bone layout binding: ${key}`);
+            seen.add(key);
+            this.validate(entry.spine, entry.bone, entry);
+        }
+        for (const entry of settings.bindings) {
+            const bone = this.spines.get(entry.spine)!.skeleton.findBone(entry.bone)!;
+            for (const source of [
+                ...(entry.follow?.sources ?? []),
+                ...(entry.above ? [entry.above] : []),
+                ...(entry.offset?.scaleWith ? [entry.offset.scaleWith] : []),
+                ...(typeof entry.maxScale === 'object' ? [entry.maxScale.bone] : []),
+            ]) {
+                const target = settings.bindings.find(
+                    (item) => item.spine === entry.spine && item.bone === source,
+                );
+                const sourceBone = this.spines.get(entry.spine)!.skeleton.findBone(source);
+                if (!target?.fit || sourceBone?.parent !== bone.parent) {
+                    throw new Error(
+                        `Bone layout follow source "${source}" must be a fitted sibling of "${entry.bone}"`,
+                    );
+                }
+            }
+        }
+        const visiting = new Set<string>();
+        const visited = new Set<string>();
+        const visit = (entry: BoneLayoutSettings['bindings'][number]) => {
+            const key = `${entry.spine}/${entry.bone}`;
+            if (visiting.has(key)) throw new Error('Cyclic bone layout dependency');
+            if (visited.has(key)) return;
+            visiting.add(key);
+            for (const dependency of [
+                entry.above,
+                entry.offset?.scaleWith,
+                typeof entry.maxScale === 'object' ? entry.maxScale.bone : undefined,
+            ].filter(Boolean))
+                visit(
+                    settings.bindings.find(
+                        (item) => item.spine === entry.spine && item.bone === dependency,
+                    )!,
+                );
+            visiting.delete(key);
+            visited.add(key);
+        };
+        for (const entry of settings.bindings) visit(entry);
+    }
+
+    set(spineID: SpineID, boneName: string, options: BoneLayoutOptions): void {
+        this.validate(spineID, boneName, options);
+        const spine = this.spines.get(spineID)!;
+        const bone = spine.skeleton.findBone(boneName)!;
+        const reference = options.referenceBounds
+            ? this.measure(options.referenceBounds)
+            : undefined;
+        const clamp = options.follow?.clamp;
+        const clampBounds = clamp ? this.measure(clamp.referenceBounds) : undefined;
+        let group = this.bindings.get(spineID);
+        if (!group) {
+            const bones = new Map<string, Binding>();
+            const before = this.engine.spine.beforeAnimations(spine, () => {
+                for (const binding of bones.values()) this.restore(binding);
+            });
+            const after = this.engine.spine.beforeWorldTransforms(spine, () =>
+                this.applyGroup(bones),
+            );
+            group = {
+                bones,
+                unhook: () => {
+                    before();
+                    after();
+                },
+            };
+            this.bindings.set(spineID, group);
+        }
+        const previous = group.bones.get(boneName);
+        if (previous) this.restore(previous);
+        group.bones.set(boneName, {
+            bone,
+            pose: this.engine.spine.bonePose(bone),
+            setup: this.engine.spine.boneSetup(bone),
+            options: JSON.parse(JSON.stringify(options)) as BoneLayoutOptions,
+            bounds: reference,
+            clampBounds,
+            slot: options.when?.slot ? spine.skeleton.findSlot(options.when.slot)! : undefined,
+            factor: 1,
+            active: false,
+        });
+    }
+
+    setViewport(name: string, viewport: RectLike): void {
+        this.validateRect(viewport, 'viewport', true);
+        if (!name) throw new Error('Bone layout viewport requires a name');
+        this.viewports.set(name, { ...viewport });
+    }
+
+    /** Compatibility with the initial maxHeight prototype. */
+    resize(height: number): void {
+        if (!Number.isFinite(height) || height < 0)
+            throw new Error('Bone layout height must be finite and nonnegative');
+        this.height = height;
+    }
+
+    getScale(spineID: SpineID, boneName: string): number | undefined {
+        return this.bindings.get(spineID)?.bones.get(boneName)?.factor;
+    }
+
+    remove(spineID: SpineID, boneName: string): void {
+        const group = this.bindings.get(spineID);
+        const binding = group?.bones.get(boneName);
+        if (!group || !binding) return;
+        this.restore(binding);
+        group.bones.delete(boneName);
+        if (!group.bones.size) {
+            group.unhook();
+            this.bindings.delete(spineID);
+        }
+    }
+
+    clear(): void {
+        this.clearBindings();
+        this.height = 0;
+        this.viewports.clear();
+    }
+
+    private clearBindings(): void {
+        for (const group of this.bindings.values()) {
+            for (const binding of group.bones.values()) this.restore(binding);
+            group.unhook();
+        }
+        this.bindings.clear();
+    }
+
+    private validate(spineID: string, boneName: string, options: BoneLayoutOptions): void {
+        const known = new Set([
+            'spine',
+            'bone',
+            'enabled',
+            'referenceHeight',
+            'referenceWidth',
+            'maxWidth',
+            'offset',
+            'maxHeight',
+            'referenceBounds',
+            'fit',
+            'referencePose',
+            'align',
+            'pivot',
+            'region',
+            'above',
+            'maxScale',
+            'coverFallback',
+            'viewport',
+            'minScale',
+            'anchor',
+            'when',
+            'follow',
+        ]);
+        for (const key of Object.keys(options)) {
+            if (!known.has(key)) throw new Error(`Unknown bone layout option "${key}"`);
+        }
+        if (options.enabled !== undefined && typeof options.enabled !== 'boolean')
+            throw new Error('Bone layout enabled must be boolean');
+        const spine = this.spines.get(spineID);
+        if (!spine) throw new Error(`Bone layout: no spine "${spineID}"`);
+        if (!spine.skeleton.findBone(boneName))
+            throw new Error(`Bone layout: no bone "${boneName}" in spine "${spineID}"`);
+        if (
+            options.referenceHeight !== undefined &&
+            (!Number.isFinite(options.referenceHeight) || options.referenceHeight <= 0)
+        ) {
+            throw new Error('Bone layout referenceHeight must be finite and greater than zero');
+        }
+        if (
+            options.maxHeight !== undefined &&
+            options.referenceHeight === undefined &&
+            !options.fit
+        )
+            throw new Error('Bone layout maxHeight requires referenceHeight');
+        this.limit(options.maxHeight, 0);
+        this.limit(options.maxWidth, 0);
+        if (
+            options.referenceWidth !== undefined &&
+            (!Number.isFinite(options.referenceWidth) || options.referenceWidth <= 0)
+        )
+            throw new Error('Bone layout referenceWidth must be finite and positive');
+        if (options.maxWidth !== undefined && !options.fit && options.referenceWidth === undefined)
+            throw new Error('Bone layout maxWidth requires referenceWidth');
+        if (options.offset && ![options.offset.x, options.offset.y].every(Number.isFinite))
+            throw new Error('Bone layout offset requires finite x/y');
+        if (options.coverFallback !== undefined && options.coverFallback !== 'shift')
+            throw new Error('Invalid bone layout coverFallback');
+        if (options.fit !== undefined && !['cover', 'contain', 'width'].includes(options.fit))
+            throw new Error('Unsupported bone layout fit');
+        if (options.fit && (!options.referenceBounds || !options.viewport))
+            throw new Error('Bone layout cover requires referenceBounds and viewport');
+        if (
+            options.minScale !== undefined &&
+            (!Number.isFinite(options.minScale) || options.minScale < 0)
+        )
+            throw new Error('Bone layout minScale must be finite and nonnegative');
+        if (
+            options.fit === 'cover' &&
+            (options.maxHeight !== undefined || options.maxWidth !== undefined)
+        )
+            throw new Error('Bone layout cover and maxHeight require separate bindings');
+        if ((options.fit === 'contain' || options.fit === 'width') && !options.referencePose)
+            throw new Error('Bone layout contain/width require an authored referencePose');
+        if (
+            options.referencePose &&
+            (!['x', 'y', 'scaleX', 'scaleY'].every((key) =>
+                Number.isFinite(options.referencePose![key as 'x']),
+            ) ||
+                !Object.values(options.referencePose).every(Number.isFinite))
+        )
+            throw new Error('Bone layout referencePose requires finite position and scales');
+        if (
+            options.maxScale !== undefined &&
+            (typeof options.maxScale === 'number'
+                ? !Number.isFinite(options.maxScale) || options.maxScale < 0
+                : !options.maxScale ||
+                  typeof options.maxScale.bone !== 'string' ||
+                  !options.maxScale.bone)
+        )
+            throw new Error('Bone layout maxScale must be finite and nonnegative');
+        if (
+            (options.align || options.above || options.pivot || options.region) &&
+            options.fit !== 'contain' &&
+            options.fit !== 'width'
+        )
+            throw new Error('Bone layout align/above require contain or width');
+        for (const value of Object.values(options.align ?? {})) {
+            if (!Number.isFinite(value) || value < 0 || value > 1)
+                throw new Error('Bone layout align must be between zero and one');
+        }
+        if (options.pivot && ![options.pivot.x, options.pivot.y].every(Number.isFinite))
+            throw new Error('Bone layout pivot requires finite local x/y');
+        if (options.region) {
+            const { x, y, width, height } = options.region;
+            if (
+                ![x, y, width, height].every(Number.isFinite) ||
+                x < 0 ||
+                y < 0 ||
+                width <= 0 ||
+                height <= 0 ||
+                x + width > 1 ||
+                y + height > 1
+            )
+                throw new Error(
+                    'Bone layout region must be a positive fractional rectangle within the viewport',
+                );
+        }
+        if (options.anchor && !options.viewport)
+            throw new Error('Bone layout anchor requires viewport');
+        for (const value of Object.values(options.anchor ?? {})) {
+            if (!Number.isFinite(value) || value < 0 || value > 1)
+                throw new Error('Bone layout anchor must be between zero and one');
+        }
+        if (options.when?.slot && !spine.skeleton.findSlot(options.when.slot))
+            throw new Error(`Bone layout: no slot "${options.when.slot}"`);
+        const orientation = options.when?.orientation;
+        if (orientation && orientation !== 'portrait' && orientation !== 'landscape')
+            throw new Error('Invalid bone layout orientation');
+        if (options.referenceBounds) this.measure(options.referenceBounds);
+        if (options.follow) {
+            if (options.follow.scale !== undefined && typeof options.follow.scale !== 'boolean')
+                throw new Error('Bone layout follow.scale must be boolean');
+            if (!Array.isArray(options.follow.sources) || !options.follow.sources.length)
+                throw new Error('Bone layout follow requires sources');
+            if (
+                options.follow.selection &&
+                !['single', 'mostVisible'].includes(options.follow.selection)
+            )
+                throw new Error('Invalid bone layout follow selection');
+            const clamp = options.follow.clamp;
+            if (clamp) {
+                if (!clamp.viewport || !Number.isFinite(clamp.marginLeft) || clamp.marginLeft < 0)
+                    throw new Error('Invalid bone layout clamp');
+                this.measure(clamp.referenceBounds);
+            }
+        }
+    }
+
+    private validateRect(rect: RectLike, name: string, allowZero = false): void {
+        if (
+            !rect ||
+            ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) ||
+            (allowZero ? rect.width < 0 || rect.height < 0 : rect.width <= 0 || rect.height <= 0)
+        ) {
+            throw new Error(
+                `Bone layout ${name} requires finite coordinates and ${allowZero ? 'nonnegative' : 'positive'} dimensions`,
+            );
+        }
+    }
+
+    private measure(reference: BoneLayoutBounds): RectLike {
+        if (!('spine' in reference)) {
+            this.validateRect(reference, 'referenceBounds');
+            return { ...reference };
+        }
+        const spine = this.spines.get(reference.spine);
+        if (!spine) throw new Error(`Bone layout bounds: no spine "${reference.spine}"`);
+        let rect: RectLike;
+        if (reference.slot) {
+            const slot = spine.skeleton.findSlot(reference.slot);
+            const polygon =
+                slot && this.engine.spine.hitPolygon(slot, this.engine.spine.slotAttachment(slot));
+            if (!slot || !polygon?.length)
+                throw new Error(
+                    `Bone layout bounds: no geometry in "${reference.spine}/${reference.slot}"`,
+                );
+            const pose = this.engine.spine.bonePose(slot.bone);
+            let minX = Infinity,
+                minY = Infinity,
+                maxX = -Infinity,
+                maxY = -Infinity;
+            for (let index = 0; index < polygon.length; index += 2) {
+                const point = pose.localToSkeleton({ x: polygon[index], y: polygon[index + 1] });
+                minX = Math.min(minX, point.x);
+                maxX = Math.max(maxX, point.x);
+                minY = Math.min(minY, point.y);
+                maxY = Math.max(maxY, point.y);
+            }
+            rect = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+        } else rect = this.engine.display.localBounds(spine);
+        this.validateRect(rect, 'measured referenceBounds');
+        // Nested Spine views stand upright in a slot holder; their display Y axis opposes the authored bone's.
+        return { x: rect.x, y: -rect.y - rect.height, width: rect.width, height: rect.height };
+    }
+
+    private limit(maxHeight: BoneLayoutLength | undefined, height: number): number {
+        if (maxHeight === undefined) return Infinity;
+        const percent = typeof maxHeight === 'string';
+        if (percent && !/^(?:\d+(?:\.\d+)?|\.\d+)%$/.test(maxHeight))
+            throw new Error('Bone layout maxHeight must be a nonnegative number or percentage');
+        const value = percent ? Number(maxHeight.slice(0, -1)) : maxHeight;
+        if (!Number.isFinite(value) || value < 0)
+            throw new Error('Bone layout maxHeight must be finite and nonnegative');
+        return percent ? (height * value) / 100 : value;
+    }
+
+    private restore(binding: Binding): void {
+        if (!binding.saved || !binding.result) return;
+        for (const axis of ['x', 'y', 'scaleX', 'scaleY'] as const) {
+            if (binding.pose[axis] === binding.result[axis])
+                binding.pose[axis] = binding.saved[axis];
+        }
+        binding.saved = undefined;
+        binding.result = undefined;
+    }
+
+    private orientation(): 'portrait' | 'landscape' | undefined {
+        const rect = this.viewports.get('game');
+        return rect ? (rect.height > rect.width ? 'portrait' : 'landscape') : undefined;
+    }
+
+    private applyGroup(bones: Map<string, Binding>): void {
+        const orientation = this.orientation();
+        try {
+            const applied = new Set<Binding>();
+            const applying = new Set<Binding>();
+            const apply = (binding: Binding) => {
+                if (applied.has(binding)) return;
+                if (applying.has(binding)) throw new Error('Cyclic bone layout dependency');
+                applying.add(binding);
+                const { options, pose, slot } = binding;
+                binding.active =
+                    options.enabled !== false &&
+                    (!options.when?.orientation || options.when.orientation === orientation) &&
+                    (!slot ||
+                        (this.engine.spine.slotAlpha(slot) > 0 &&
+                            !!this.engine.spine.slotAttachment(slot)));
+                binding.factor = 1;
+                if (!binding.active) {
+                    applying.delete(binding);
+                    applied.add(binding);
+                    return;
+                }
+                binding.saved = { x: pose.x, y: pose.y, scaleX: pose.scaleX, scaleY: pose.scaleY };
+                let viewport = options.viewport ? this.viewports.get(options.viewport) : undefined;
+                if (options.viewport && !viewport) {
+                    binding.active = false;
+                    applying.delete(binding);
+                    applied.add(binding);
+                    return;
+                }
+                if (options.above && viewport) {
+                    const source = bones.get(options.above);
+                    if (
+                        !source?.options.fit ||
+                        !source.bounds ||
+                        source.bone.parent !== binding.bone.parent
+                    )
+                        throw new Error('Bone layout above requires a fitted sibling');
+                    apply(source);
+                    if (!source.active) {
+                        binding.active = false;
+                        applying.delete(binding);
+                        applied.add(binding);
+                        return;
+                    }
+                    const box = transformedBounds(source.pose, source.bounds);
+                    const bottom = Math.max(
+                        viewport.y,
+                        Math.min(viewport.y + viewport.height, box.y + box.height),
+                    );
+                    viewport = {
+                        ...viewport,
+                        y: bottom,
+                        height: viewport.y + viewport.height - bottom,
+                    };
+                }
+                let maximum = typeof options.maxScale === 'number' ? options.maxScale : undefined;
+                if (typeof options.maxScale === 'object') {
+                    const source = bones.get(options.maxScale.bone);
+                    if (!source?.options.fit || source.bone.parent !== binding.bone.parent)
+                        throw new Error('Bone layout maxScale source requires a fitted sibling');
+                    apply(source);
+                    maximum = source.active ? source.factor : 1;
+                }
+                if (options.region && viewport) {
+                    const { x, y, width, height } = options.region;
+                    viewport = {
+                        x: viewport.x + viewport.width * x,
+                        y: viewport.y + viewport.height * y,
+                        width: viewport.width * width,
+                        height: viewport.height * height,
+                    };
+                }
+                if (options.anchor && viewport) {
+                    if (options.anchor.x !== undefined)
+                        pose.x =
+                            viewport.x +
+                            viewport.width * options.anchor.x +
+                            pose.x -
+                            binding.setup.x;
+                    if (options.anchor.y !== undefined)
+                        pose.y =
+                            viewport.y +
+                            viewport.height * options.anchor.y +
+                            pose.y -
+                            binding.setup.y;
+                }
+                binding.factor =
+                    options.fit === 'cover' && viewport && viewport.width && viewport.height
+                        ? coverScale(
+                              pose,
+                              binding.bounds!,
+                              viewport,
+                              options.minScale ?? 1,
+                              options.coverFallback === 'shift',
+                          )
+                        : (options.fit === 'contain' || options.fit === 'width') && viewport
+                          ? fitReference(
+                                pose,
+                                options.referencePose!,
+                                binding.bounds!,
+                                viewport,
+                                options.fit,
+                                options.align,
+                                maximum,
+                                options.pivot,
+                                {
+                                    width: this.limit(options.maxWidth, viewport.width),
+                                    height: this.limit(options.maxHeight, viewport.height),
+                                },
+                            )
+                          : options.referenceHeight || options.referenceWidth
+                            ? Math.min(
+                                  1,
+                                  options.referenceHeight
+                                      ? this.limit(
+                                            options.maxHeight,
+                                            viewport?.height ?? this.height,
+                                        ) / options.referenceHeight
+                                      : Infinity,
+                                  options.referenceWidth
+                                      ? this.limit(options.maxWidth, viewport?.width ?? 0) /
+                                            options.referenceWidth
+                                      : Infinity,
+                              )
+                            : 1;
+                pose.scaleX *= binding.factor;
+                pose.scaleY *= binding.factor;
+                if (options.offset) {
+                    let factor = 1;
+                    if (options.offset.scaleWith) {
+                        const source = bones.get(options.offset.scaleWith);
+                        if (!source?.options.fit || source.bone.parent !== binding.bone.parent)
+                            throw new Error('Bone layout offset requires a fitted sibling');
+                        apply(source);
+                        factor = source.active ? source.factor : 1;
+                    }
+                    pose.x += options.offset.x * factor;
+                    pose.y += options.offset.y * factor;
+                }
+                applying.delete(binding);
+                applied.add(binding);
+            };
+            for (const binding of bones.values()) apply(binding);
+            const shifts = new Map<string, number>();
+            const clamped: { binding: Binding; group: string }[] = [];
+            for (const [name, binding] of bones) {
+                const { follow } = binding.options;
+                if (!binding.active || !follow) continue;
+                let source: Binding | undefined;
+                let visible = -1;
+                for (const sourceName of follow.sources) {
+                    const candidate = bones.get(sourceName);
+                    if (!candidate?.active) continue;
+                    if (source && follow.selection !== 'mostVisible') {
+                        throw new Error(`Ambiguous bone layout follow sources for "${name}"`);
+                    }
+                    const alpha = candidate.slot ? this.engine.spine.slotAlpha(candidate.slot) : 1;
+                    if (alpha > visible) {
+                        source = candidate;
+                        visible = alpha;
+                    }
+                }
+                if (!source) continue;
+                if (source.bone.parent !== binding.bone.parent)
+                    throw new Error('Bone layout follow requires sibling bones');
+                binding.pose.x = source.pose.x + (binding.pose.x - source.saved!.x) * source.factor;
+                binding.pose.y = source.pose.y + (binding.pose.y - source.saved!.y) * source.factor;
+                if (follow.scale) {
+                    binding.pose.scaleX *= source.factor;
+                    binding.pose.scaleY *= source.factor;
+                    binding.factor = source.factor;
+                }
+                const clamp = follow.clamp;
+                const viewport = clamp && this.viewports.get(clamp.viewport);
+                if (!clamp || !viewport || (clamp.orientation && clamp.orientation !== orientation))
+                    continue;
+                const group = clamp.group ?? name;
+                const bounds = binding.clampBounds!;
+                const half =
+                    Math.max(Math.abs(bounds.x), Math.abs(bounds.x + bounds.width)) *
+                    Math.abs(binding.pose.scaleX);
+                shifts.set(
+                    group,
+                    Math.max(
+                        shifts.get(group) ?? 0,
+                        viewport.x + clamp.marginLeft + half - binding.pose.x,
+                    ),
+                );
+                clamped.push({ binding, group });
+            }
+            for (const { binding, group } of clamped) binding.pose.x += shifts.get(group)!;
+        } finally {
+            for (const binding of bones.values()) {
+                if (binding.saved)
+                    binding.result = {
+                        x: binding.pose.x,
+                        y: binding.pose.y,
+                        scaleX: binding.pose.scaleX,
+                        scaleY: binding.pose.scaleY,
+                    };
+            }
+        }
+    }
+}

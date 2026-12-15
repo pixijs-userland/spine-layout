@@ -131,6 +131,12 @@ export interface TextLike extends ContainerLike {
  * landed in the world, and the way back from world space to its parent's.
  */
 export interface BonePose extends PointLike {
+    readonly rotation: number;
+    readonly shearX: number;
+    readonly shearY: number;
+    localToSkeleton<P extends PointLike>(point: P): P;
+    scaleX: number;
+    scaleY: number;
     readonly worldX: number;
     readonly worldY: number;
     /**
@@ -223,6 +229,9 @@ export interface SpinePort<T extends EngineTypes> {
     /** `data` is the skeleton the animation belongs to: 4.2 and older index constraints per type. */
     claimOf(animation: AnimationLike, data: SkeletonDataLike): PoseClaimEntry[];
 
+    /** Runs before animation application, including updates with no active tracks. */
+    beforeAnimations(spine: T['Spine'], hook: () => void): () => void;
+
     /**
      * Runs `hook` after the animations are applied and before the world transforms are
      * computed, after whatever ran there already. Returns what removes the hook.
@@ -295,6 +304,7 @@ export interface DisplayPort<T extends EngineTypes> {
     /** The engine's container class, which the layout itself is an instance of. */
     readonly containerClass: new () => T['Container'];
     container(options?: { label?: string; interactive?: InteractiveMode }): T['Container'];
+    localBounds(view: T['Container']): RectLike;
     sprite(texture: T['Texture'], anchor?: number): T['Container'];
     setLabel(view: T['Container'], label: string): void;
     setInteractive(view: T['Container'], mode: InteractiveMode): void;

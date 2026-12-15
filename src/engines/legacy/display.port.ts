@@ -76,6 +76,10 @@ export function createDisplayPort<S extends LegacySpine>(
 
     return {
         containerClass: PIXI.Container,
+        localBounds: (view) => {
+            const { x, y, width, height } = view.getLocalBounds();
+            return { x, y, width, height };
+        },
 
         container(options) {
             const container = new PIXI.Container();

@@ -1,3 +1,4 @@
+import { BoneLayoutController } from '../../src/core/controllers/BoneLayout.controller.js';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type {
@@ -401,6 +402,62 @@ export function engineContract(name: string, load: () => Promise<Engine>, minor?
                     (spine, hook) => engine.spine.onUpdate(spine, hook),
                     (spine) => engine.spine.update(spine, 0.1),
                 );
+            });
+
+            it('beforeAnimations', async () => {
+                await setUp();
+                order(
+                    (spine, hook) => engine.spine.beforeAnimations(spine, hook),
+                    (spine) => engine.spine.update(spine, 0.1),
+                );
+            });
+
+            it('exposes local scale before animation and applies it before world transforms', async () => {
+                await setUp();
+                const spine = create();
+                const bone = spine.skeleton.findBone('bone_a')!;
+                const pose = engine.spine.bonePose(bone);
+                pose.scaleX = -2;
+                pose.scaleY = 3;
+                let observed = false;
+                const before = engine.spine.beforeAnimations(spine, () => {
+                    expect(pose.scaleX).toBe(-2);
+                    expect(pose.scaleY).toBe(3);
+                    observed = true;
+                });
+                const after = engine.spine.beforeWorldTransforms(spine, () => {
+                    pose.scaleX = -1;
+                    pose.scaleY = 1.5;
+                });
+                engine.spine.update(spine, 0);
+                expect(observed).toBe(true);
+                expect(pose.scaleX).toBe(-1);
+                expect(pose.scaleY).toBe(1.5);
+                before();
+                after();
+            });
+
+            it('fits a bone with the shared cover solver and exposes its transformed local points', async () => {
+                await setUp();
+                const spine = create();
+                const bone = spine.skeleton.findBone('bone_a')!;
+                const controller = new BoneLayoutController(engine, new Map([['root', spine]]));
+                controller.set('root', 'bone_a', {
+                    fit: 'cover',
+                    viewport: 'screen',
+                    referenceBounds: { x: -20, y: -20, width: 40, height: 40 },
+                });
+                controller.setViewport('screen', { x: -100, y: -100, width: 200, height: 200 });
+                engine.spine.update(spine, 0);
+                const pose = engine.spine.bonePose(bone);
+                expect(Number.isFinite(pose.rotation)).toBe(true);
+                expect(Number.isFinite(pose.shearX)).toBe(true);
+                expect(Number.isFinite(pose.shearY)).toBe(true);
+                const origin = pose.localToSkeleton({ x: 0, y: 0 });
+                const point = pose.localToSkeleton({ x: 1, y: 0 });
+                expect(Math.hypot(point.x - origin.x, point.y - origin.y)).toBeCloseTo(pose.scaleX);
+                expect(pose.scaleX).toBeGreaterThanOrEqual(5);
+                controller.clear();
             });
 
             it('beforeWorldTransforms', async () => {

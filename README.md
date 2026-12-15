@@ -42,6 +42,7 @@ SpineLayout (Container)
 ├── SpineController       — bone/slot queries, global positions, cloning
 ├── TextsController       — dynamic text rendering & number animation
 ├── SceneController       — hierarchical composition (nest spines, attach texts/buttons)
+├── BoneLayoutController  — responsive reference-box scale for named bones
 ├── PointerController     — bones that follow the mouse or finger
 └── OrientationController — poses the layout for the shape of the screen
 ```
@@ -237,6 +238,37 @@ Names also carry modifiers — suffixes that change what a bone or slot does:
 | `_followPointer` | The **bone** tracks the pointer; on a slot, the bone it hangs from does |
 
 ---
+
+## Responsive bone scale
+
+Versioned settings, background cover, follower/clamp rules, viewport anchors and editor integration are described in [Bone layout settings](docs/bone-layout-editor.md). The JSON Schema is exported as `@pixi/spine-layout/bone-layout.schema.json`.
+
+`layout.boneLayout` applies a uniform scale to a named bone without replacing its animation.
+No Pixi Layout or Yoga dependency is required, including on the Pixi 4 engine.
+
+```ts
+layout.boneLayout.set('root', 'spine_chest', {
+    referenceHeight: 360,
+    maxHeight: '20%',
+});
+layout.boneLayout.resize(availableHeightInSceneUnits);
+```
+
+`referenceHeight` is a stable design box measured at the authored reference pose, in the
+bone parent's units. Numeric `maxHeight` uses those same units; percentages use the height
+passed to `resize`. The multiplier is `min(1, maxHeight / referenceHeight)`: layout only
+shrinks the reference pose, while animated motion, scale pulses, rotation and mirroring
+remain intact. This is a reference-box limit, not a per-frame clipping boundary for effects
+or animation overshoot. Nested parents require the caller to supply matching units.
+
+`maxWidth` also accepts numeric/percentage limits with `referenceWidth`. Both size ceilings preserve proportions. Named viewport fitting, independent local pivots, alignment and offsets are described in [the settings guide](docs/bone-layout-editor.md).
+
+Changes take effect on the next Spine update. The previous contribution is restored before
+animation application, so unkeyed bones and zero scales do not accumulate a layout scale.
+`remove(spineID, boneName)` removes one binding; `clear()` removes all bindings. Layout reset
+and destroy clear bindings before destroying their skeletons. Neither changes `BoneData`.
+Custom engines must expose local `BonePose.scaleX/scaleY` and `beforeAnimations` in addition
+to the existing `beforeWorldTransforms` hook.
 
 ## Bones that follow the pointer
 
@@ -550,3 +582,5 @@ export * from './config/types'; // SpineID, SpineLayoutOptions, SpineInstanceDat
 export { sounds }; // the built-in Howler player (pixi8 entry and ./howler only)
 export { log }; // debug logger singleton
 ```
+
+A binding may set `enabled: false` to suspend its adaptation while retaining the complete rule for later re-enabling. Omitted `enabled` defaults to true.

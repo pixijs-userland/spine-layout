@@ -96,12 +96,13 @@ export interface PixiSpinePort<T extends PixiSpineTypes = PixiSpineTypes> extend
     ): SkeletonDataLike;
 }
 
-const beforeWorldTransforms = createHookSet<PixiSpineView['state'], []>((state, run) => {
+const animationHooks = createHookSet<PixiSpineView['state'], ['before' | 'after']>((state, run) => {
     const previous = state.apply;
 
     state.apply = (skeleton) => {
+        run('before');
         const applied = previous.call(state, skeleton);
-        run();
+        run('after');
         return applied;
     };
 
@@ -421,6 +422,28 @@ export function createPixiSpinePort<T extends PixiSpineTypes = PixiSpineTypes>({
                     set y(value) {
                         bone.y = value;
                     },
+                    get rotation() {
+                        return bone.rotation;
+                    },
+                    get shearX() {
+                        return bone.shearX;
+                    },
+                    get shearY() {
+                        return bone.shearY;
+                    },
+                    localToSkeleton: (point) => bone.localToWorld(point),
+                    get scaleX() {
+                        return bone.scaleX;
+                    },
+                    set scaleX(value) {
+                        bone.scaleX = value;
+                    },
+                    get scaleY() {
+                        return bone.scaleY;
+                    },
+                    set scaleY(value) {
+                        bone.scaleY = value;
+                    },
                     get worldX() {
                         return bone.worldX;
                     },
@@ -472,7 +495,14 @@ export function createPixiSpinePort<T extends PixiSpineTypes = PixiSpineTypes>({
             });
         },
 
-        beforeWorldTransforms: (spine, hook) => beforeWorldTransforms(spine.state, hook),
+        beforeAnimations: (spine, hook) =>
+            animationHooks(spine.state, (phase) => {
+                if (phase === 'before') hook();
+            }),
+        beforeWorldTransforms: (spine, hook) =>
+            animationHooks(spine.state, (phase) => {
+                if (phase === 'after') hook();
+            }),
 
         hitPolygon(slot, attachment) {
             const kind = kindOf(attachment);

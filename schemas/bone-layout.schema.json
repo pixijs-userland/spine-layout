@@ -1,0 +1,442 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Spine Layout bone layout settings, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "bindings"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spine",
+          "bone"
+        ],
+        "properties": {
+          "spine": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "referenceHeight": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "maxHeight": {
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+(?:\\.\\d+)?|\\.\\d+)%$"
+              }
+            ]
+          },
+          "referenceBounds": {
+            "$ref": "#/definitions/bounds"
+          },
+          "fit": {
+            "enum": [
+              "cover",
+              "contain",
+              "width"
+            ]
+          },
+          "viewport": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minScale": {
+            "type": "number",
+            "minimum": 0
+          },
+          "anchor": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "when": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "orientation": {
+                "enum": [
+                  "portrait",
+                  "landscape"
+                ]
+              },
+              "slot": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "follow": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sources"
+            ],
+            "properties": {
+              "sources": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "clamp": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "viewport",
+                  "marginLeft",
+                  "referenceBounds"
+                ],
+                "properties": {
+                  "viewport": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "marginLeft": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "referenceBounds": {
+                    "$ref": "#/definitions/bounds"
+                  },
+                  "orientation": {
+                    "enum": [
+                      "portrait",
+                      "landscape"
+                    ]
+                  },
+                  "group": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "selection": {
+                "enum": [
+                  "single",
+                  "mostVisible"
+                ]
+              },
+              "scale": {
+                "type": "boolean"
+              }
+            }
+          },
+          "coverFallback": {
+            "const": "shift"
+          },
+          "above": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxScale": {
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "bone"
+                ],
+                "properties": {
+                  "bone": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          },
+          "align": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "referencePose": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y",
+              "scaleX",
+              "scaleY"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "scaleX": {
+                "type": "number"
+              },
+              "scaleY": {
+                "type": "number"
+              },
+              "rotation": {
+                "type": "number"
+              },
+              "shearX": {
+                "type": "number"
+              },
+              "shearY": {
+                "type": "number"
+              }
+            }
+          },
+          "pivot": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          },
+          "region": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "referenceWidth": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "maxWidth": {
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:\\d+(?:\\.\\d+)?|\\.\\d+)%$"
+              }
+            ]
+          },
+          "offset": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "scaleWith": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "dependencies": {
+          "anchor": [
+            "viewport"
+          ],
+          "fit": [
+            "referenceBounds",
+            "viewport"
+          ]
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "fit": {
+                  "enum": [
+                    "contain",
+                    "width"
+                  ]
+                }
+              },
+              "required": [
+                "fit"
+              ]
+            },
+            "then": {
+              "required": [
+                "referencePose"
+              ]
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "maxWidth"
+              ],
+              "not": {
+                "required": [
+                  "fit"
+                ]
+              }
+            },
+            "then": {
+              "required": [
+                "referenceWidth"
+              ]
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "maxHeight"
+              ],
+              "not": {
+                "required": [
+                  "fit"
+                ]
+              }
+            },
+            "then": {
+              "required": [
+                "referenceHeight"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "bounds": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "height": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "spine"
+          ],
+          "properties": {
+            "spine": {
+              "type": "string",
+              "minLength": 1
+            },
+            "slot": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    }
+  }
+}

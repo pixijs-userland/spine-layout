@@ -22,6 +22,10 @@ const never = () => false;
 
 export const createDisplayPort = (spine: Shapes): DisplayPort<Pixi8Types> => ({
     containerClass: Container,
+    localBounds: (view) => {
+        const { x, y, width, height } = view.getLocalBounds();
+        return { x, y, width, height };
+    },
 
     container: (options) =>
         new Container({

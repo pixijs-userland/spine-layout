@@ -138,6 +138,16 @@ export function createEsotericSpinePort<T extends EngineTypes = EsotericTypes>({
             spine.beforeUpdateWorldTransforms = previous;
         };
     });
+    const beforeAnimations = createHookSet<EsotericSpine['state'], []>((state, run) => {
+        const previous = state.apply;
+        state.apply = (skeleton) => {
+            run();
+            return previous.call(state, skeleton);
+        };
+        return () => {
+            state.apply = previous;
+        };
+    });
     const onUpdate = createHookSet<EsotericSpine, [number]>(display.installUpdateHook);
 
     /** The export as this runtime reads it; throws `UnsupportedSpineVersionError` for another's. */
@@ -218,6 +228,28 @@ export function createEsotericSpinePort<T extends EngineTypes = EsotericTypes>({
             set y(value) {
                 core.local(bone).y = value;
             },
+            get rotation() {
+                return core.local(bone).rotation;
+            },
+            get shearX() {
+                return core.local(bone).shearX;
+            },
+            get shearY() {
+                return core.local(bone).shearY;
+            },
+            localToSkeleton: (point) => core.world(bone).localToWorld(point),
+            get scaleX() {
+                return core.local(bone).scaleX;
+            },
+            set scaleX(value) {
+                core.local(bone).scaleX = value;
+            },
+            get scaleY() {
+                return core.local(bone).scaleY;
+            },
+            set scaleY(value) {
+                core.local(bone).scaleY = value;
+            },
             get worldX() {
                 return core.world(bone).worldX;
             },
@@ -295,6 +327,7 @@ export function createEsotericSpinePort<T extends EngineTypes = EsotericTypes>({
                 });
             }),
 
+        beforeAnimations: (spine, hook) => beforeAnimations(spine.state, hook),
         beforeWorldTransforms,
         onUpdate,
 
