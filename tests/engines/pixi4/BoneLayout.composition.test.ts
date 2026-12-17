@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { BoneLayoutController } from '../../../src/core/controllers/BoneLayout.controller.js';
 import type { BoneLayoutSettings } from '../../../src/core/config/boneLayout.js';
 import { createPixi4Engine, type Pixi4Engine } from '../../../src/engines/pixi4/index.js';
@@ -486,4 +486,98 @@ it('rejects malformed orientation overrides before replacing working bindings', 
     expect(() => layout.configure(twice)).toThrow('Duplicate');
     expect(() => layout.setOrientation('upright' as never)).toThrow('orientation');
     expect(layout.getScale('root', 'board')).toBeDefined();
+});
+
+it('keeps a removed configured rule off until the document is configured again', () => {
+    const { layout, settings } = composition();
+    layout.remove('root', 'button');
+    layout.refresh();
+    layout.setViewport('game', { x: 0, y: 0, width: 600, height: 900 });
+    expect(layout.getScale('root', 'button')).toBeUndefined();
+    layout.configure(settings);
+    expect(layout.getScale('root', 'button')).toBeDefined();
+});
+
+it('measures only the rules it binds on refresh, keeping standing bounds', () => {
+    const { spine, data, settings } = composition();
+    const spines = new Map([['root', spine]]);
+    const layout = new BoneLayoutController(engine, spines);
+    const document: BoneLayoutSettings = structuredClone(settings);
+    document.bindings.push({ ...structuredClone(settings.bindings[1]), spine: 'late' });
+    layout.configure(document);
+    const measure = vi.spyOn(layout as unknown as { measure: () => unknown }, 'measure');
+    spines.set('late', engine.spine.create(data));
+    layout.refresh();
+    // the late board alone: checked before binding, then checked and measured by set()
+    expect(measure).toHaveBeenCalledTimes(3);
+    measure.mockClear();
+    layout.refresh();
+    expect(measure).not.toHaveBeenCalled();
+});
+
+it('retries a failed orientation turn instead of keeping the old bindings', () => {
+    const { spine, settings } = composition();
+    const layout = new BoneLayoutController(engine, new Map([['root', spine]]));
+    const document: BoneLayoutSettings = {
+        ...structuredClone(settings),
+        orientations: {
+            portrait: [
+                {
+                    ...structuredClone(settings.bindings[1]),
+                    referenceBounds: { spine: 'root', slot: 'missing' },
+                },
+            ],
+        },
+    };
+    layout.setOrientation('landscape');
+    layout.configure(document);
+    expect(() => layout.setOrientation('portrait')).toThrow();
+    expect(() => layout.refresh()).toThrow();
+});
+
+it('rejects malformed rules and options in every orientation up front', () => {
+    const { layout, settings } = composition();
+    const nameless = structuredClone(settings) as unknown as { bindings: object[] };
+    nameless.bindings.push({ bone: 'root' });
+    expect(() => layout.configure(nameless as BoneLayoutSettings)).toThrow('requires a spine');
+    const inactive: BoneLayoutSettings = {
+        ...structuredClone(settings),
+        orientations: { landscape: [{ spine: 'root', bone: 'logo', colour: 'red' } as never] },
+    };
+    layout.setOrientation('portrait');
+    expect(() => layout.configure(inactive)).toThrow('Unknown bone layout option "colour"');
+    const waiting: BoneLayoutSettings = structuredClone(settings);
+    waiting.bindings.push({
+        spine: 'root',
+        bone: 'nope',
+        fit: 'width',
+        viewport: 'game',
+        referenceBounds: { spine: 'late' },
+        referencePose: { x: 0, y: 0, scaleX: 1, scaleY: 1 },
+    });
+    expect(() => layout.configure(waiting)).toThrow('no bone "nope"');
+    const invalidValue: BoneLayoutSettings = {
+        ...structuredClone(settings),
+        orientations: { landscape: [{ spine: 'root', bone: 'logo', enabled: 'yes' } as never] },
+    };
+    expect(() => layout.configure(invalidValue)).toThrow('enabled must be boolean');
+    expect(layout.getScale('root', 'board')).toBeDefined();
+});
+
+it('checks the bone of a waiting rule once its own spine registers', () => {
+    const { spine, data, settings } = composition();
+    const spines = new Map([['root', spine]]);
+    const layout = new BoneLayoutController(engine, spines);
+    const document: BoneLayoutSettings = structuredClone(settings);
+    document.bindings.push({
+        spine: 'late',
+        bone: 'nope',
+        fit: 'width',
+        viewport: 'game',
+        referenceBounds: { spine: 'later' },
+        referencePose: { x: 0, y: 0, scaleX: 1, scaleY: 1 },
+    });
+    layout.configure(document);
+    spines.set('late', engine.spine.create(data));
+    expect(() => layout.refresh()).toThrow('no bone "nope"');
 });
