@@ -46,6 +46,7 @@ export {
 
 export {
     BONE_LAYOUT_SETTINGS_FILE,
+    type BoneLayoutBinding,
     type BoneLayoutBounds,
     type BoneLayoutLength,
     type BoneLayoutReferencePose,

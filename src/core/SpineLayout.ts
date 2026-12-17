@@ -480,6 +480,12 @@ export class SpineLayoutCore<T extends EngineTypes = EngineTypes> extends Layout
         this.#scene.syncSlotObjectsWithDrawOrder(built);
         this.#pointer.attach();
         this.#orientation.attach();
+        // bone layout rules that were waiting for one of these spines take hold now
+        try {
+            this.#boneLayout.refresh();
+        } catch (e) {
+            console.error('[SpineLayout] Bone layout rules for the new spines were rejected:', e);
+        }
     }
 
     /**
