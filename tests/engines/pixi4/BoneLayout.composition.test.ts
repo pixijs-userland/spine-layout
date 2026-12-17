@@ -553,7 +553,31 @@ it('rejects malformed rules and options in every orientation up front', () => {
         fit: 'width',
         viewport: 'game',
         referenceBounds: { spine: 'late' },
+        referencePose: { x: 0, y: 0, scaleX: 1, scaleY: 1 },
     });
     expect(() => layout.configure(waiting)).toThrow('no bone "nope"');
+    const invalidValue: BoneLayoutSettings = {
+        ...structuredClone(settings),
+        orientations: { landscape: [{ spine: 'root', bone: 'logo', enabled: 'yes' } as never] },
+    };
+    expect(() => layout.configure(invalidValue)).toThrow('enabled must be boolean');
     expect(layout.getScale('root', 'board')).toBeDefined();
+});
+
+it('checks the bone of a waiting rule once its own spine registers', () => {
+    const { spine, data, settings } = composition();
+    const spines = new Map([['root', spine]]);
+    const layout = new BoneLayoutController(engine, spines);
+    const document: BoneLayoutSettings = structuredClone(settings);
+    document.bindings.push({
+        spine: 'late',
+        bone: 'nope',
+        fit: 'width',
+        viewport: 'game',
+        referenceBounds: { spine: 'later' },
+        referencePose: { x: 0, y: 0, scaleX: 1, scaleY: 1 },
+    });
+    layout.configure(document);
+    spines.set('late', engine.spine.create(data));
+    expect(() => layout.refresh()).toThrow('no bone "nope"');
 });

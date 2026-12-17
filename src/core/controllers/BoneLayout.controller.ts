@@ -169,7 +169,8 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         const settings = this.settings;
         if (!settings) return;
         const orientation = this.orientation();
-        const { entries } = this.resolve(settings, orientation, this.removed);
+        const { entries, waiting } = this.resolve(settings, orientation, this.removed);
+        this.validateWaiting(waiting);
         const turned = orientation !== this.resolvedFor && this.dependsOnOrientation(settings);
         const wanted = new Set(entries.map(keyOf));
         const fresh = turned
@@ -268,6 +269,8 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
                 if (!KNOWN_OPTIONS.has(key))
                     throw new Error(`Unknown bone layout option "${key}" in ${keyOf(entry)}`);
             }
+            const { spine, bone, ...options } = entry;
+            this.validate(spine, bone, options, false);
         };
         const keys = new Set<string>();
         for (const entry of settings.bindings) {
@@ -465,16 +468,33 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         this.bindings.clear();
     }
 
-    private validate(spineID: string, boneName: string, options: BoneLayoutOptions): void {
+    /**
+     * Checks one rule's options. With `lookups` off only what does not depend on registered
+     * spines is checked: values, not the target skeleton, its slots or measured bounds.
+     */
+    private validate(
+        spineID: string,
+        boneName: string,
+        options: BoneLayoutOptions,
+        lookups = true,
+    ): void {
         for (const key of Object.keys(options)) {
             if (!KNOWN_OPTIONS.has(key)) throw new Error(`Unknown bone layout option "${key}"`);
         }
         if (options.enabled !== undefined && typeof options.enabled !== 'boolean')
             throw new Error('Bone layout enabled must be boolean');
-        const spine = this.spines.get(spineID);
-        if (!spine) throw new Error(`Bone layout: no spine "${spineID}"`);
-        if (!spine.skeleton.findBone(boneName))
+        const spine = lookups ? this.spines.get(spineID) : undefined;
+        if (lookups && !spine) throw new Error(`Bone layout: no spine "${spineID}"`);
+        if (spine && !spine.skeleton.findBone(boneName))
             throw new Error(`Bone layout: no bone "${boneName}" in spine "${spineID}"`);
+        // a rectangle is checked as it is; bounds measured on a spine need that spine registered
+        const bounds = (reference: BoneLayoutBounds | undefined) => {
+            if (!reference) return;
+            if (lookups) this.measure(reference);
+            else if (!('spine' in reference)) this.validateRect(reference, 'referenceBounds');
+            else if (typeof reference.spine !== 'string' || !reference.spine)
+                throw new Error('Bone layout bounds require a spine');
+        };
         if (
             options.referenceHeight !== undefined &&
             (!Number.isFinite(options.referenceHeight) || options.referenceHeight <= 0)
@@ -592,12 +612,12 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
             if (!Number.isFinite(value) || value < 0 || value > 1)
                 throw new Error('Bone layout anchor must be between zero and one');
         }
-        if (options.when?.slot && !spine.skeleton.findSlot(options.when.slot))
+        if (spine && options.when?.slot && !spine.skeleton.findSlot(options.when.slot))
             throw new Error(`Bone layout: no slot "${options.when.slot}"`);
         const orientation = options.when?.orientation;
         if (orientation && orientation !== 'portrait' && orientation !== 'landscape')
             throw new Error('Invalid bone layout orientation');
-        if (options.referenceBounds) this.measure(options.referenceBounds);
+        bounds(options.referenceBounds);
         if (options.follow) {
             if (options.follow.scale !== undefined && typeof options.follow.scale !== 'boolean')
                 throw new Error('Bone layout follow.scale must be boolean');
@@ -612,7 +632,8 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
             if (clamp) {
                 if (!clamp.viewport || !Number.isFinite(clamp.marginLeft) || clamp.marginLeft < 0)
                     throw new Error('Invalid bone layout clamp');
-                this.measure(clamp.referenceBounds);
+                if (!clamp.referenceBounds) throw new Error('Invalid bone layout clamp');
+                bounds(clamp.referenceBounds);
             }
         }
     }
