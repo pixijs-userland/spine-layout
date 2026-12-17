@@ -1,4 +1,4 @@
-import type { BonePose, RectLike } from '../../engine/Engine.js';
+import type { BonePose, PointLike, RectLike } from '../../engine/Engine.js';
 import type { BoneLayoutReferencePose } from '../config/boneLayout.js';
 
 /** Axis-aligned envelope of a reference rectangle in its bone parent's coordinates. */
@@ -22,6 +22,37 @@ export function transformedBounds(pose: BoneLayoutReferencePose, bounds: RectLik
     };
 }
 
+/** The reference envelope at factor 1 and the point of it placed at the viewport's align point. */
+export function referenceGeometry(
+    reference: BoneLayoutReferencePose,
+    bounds: RectLike,
+    align: { x?: number; y?: number } = {},
+    pivot?: { x: number; y: number },
+): { box: RectLike; point: PointLike } {
+    const box = transformedBounds({ ...reference, x: 0, y: 0 }, bounds);
+    const point = pivot
+        ? transformedBounds({ ...reference, x: 0, y: 0 }, { ...pivot, width: 0, height: 0 })
+        : { x: box.x + box.width * (align.x ?? 0.5), y: box.y + box.height * (align.y ?? 0.5) };
+    return { box, point };
+}
+
+export function fitFactor(
+    box: RectLike,
+    viewport: RectLike,
+    fit: 'contain' | 'width',
+    maximum = Infinity,
+    limits?: { width: number; height: number },
+): number {
+    if (box.width <= 1e-12 || box.height <= 1e-12) return 1;
+    return Math.min(
+        maximum,
+        (limits?.width ?? Infinity) / box.width,
+        (limits?.height ?? Infinity) / box.height,
+        viewport.width / box.width,
+        fit === 'contain' ? viewport.height / box.height : Infinity,
+    );
+}
+
 /** Fit a stable authored envelope, retaining animated translation and scale relative to it. */
 export function fitReference(
     pose: BonePose,
@@ -34,20 +65,11 @@ export function fitReference(
     pivot?: { x: number; y: number },
     limits?: { width: number; height: number },
 ): number {
-    const box = transformedBounds({ ...reference, x: 0, y: 0 }, bounds);
+    const { box, point } = referenceGeometry(reference, bounds, align, pivot);
     if (box.width <= 1e-12 || box.height <= 1e-12) return 1;
-    const factor = Math.min(
-        maximum,
-        (limits?.width ?? Infinity) / box.width,
-        (limits?.height ?? Infinity) / box.height,
-        viewport.width / box.width,
-        fit === 'contain' ? viewport.height / box.height : Infinity,
-    );
+    const factor = fitFactor(box, viewport, fit, maximum, limits);
     const x = align.x ?? 0.5;
     const y = align.y ?? 0.5;
-    const point = pivot
-        ? transformedBounds({ ...reference, x: 0, y: 0 }, { ...pivot, width: 0, height: 0 })
-        : { x: box.x + box.width * x, y: box.y + box.height * y };
     pose.x += viewport.x + viewport.width * x - point.x * factor - reference.x;
     pose.y += viewport.y + viewport.height * y - point.y * factor - reference.y;
     return factor;

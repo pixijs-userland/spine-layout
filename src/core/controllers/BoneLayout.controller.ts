@@ -7,10 +7,17 @@ import type {
     BoneLayoutOptions,
     BoneLayoutSettings,
 } from '../config/boneLayout.js';
-import { coverScale, fitReference, transformedBounds } from '../utils/boneLayoutMath.js';
+import {
+    coverScale,
+    fitFactor,
+    fitReference,
+    referenceGeometry,
+    transformedBounds,
+} from '../utils/boneLayoutMath.js';
 export type { BoneLayoutOptions, BoneLayoutSettings } from '../config/boneLayout.js';
 
 type Binding = {
+    name: string;
     bone: BoneLike;
     pose: BonePose;
     setup: PointLike;
@@ -126,6 +133,7 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         const previous = group.bones.get(boneName);
         if (previous) this.restore(previous);
         group.bones.set(boneName, {
+            name: boneName,
             bone,
             pose: this.engine.spine.bonePose(bone),
             setup: this.engine.spine.boneSetup(bone),
@@ -199,6 +207,8 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
             'region',
             'above',
             'maxScale',
+            'shrink',
+            'spanAbove',
             'coverFallback',
             'viewport',
             'minScale',
@@ -273,6 +283,32 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
                   !options.maxScale.bone)
         )
             throw new Error('Bone layout maxScale must be finite and nonnegative');
+        if (options.spanAbove !== undefined && typeof options.spanAbove !== 'boolean')
+            throw new Error('Bone layout spanAbove must be boolean');
+        if (options.spanAbove && !options.above)
+            throw new Error('Bone layout spanAbove requires above');
+        if (options.shrink !== undefined) {
+            const min = options.shrink?.min;
+            if (
+                typeof options.shrink !== 'object' ||
+                Object.keys(options.shrink).some((key) => key !== 'min') ||
+                typeof min !== 'number' ||
+                !Number.isFinite(min) ||
+                min < 0 ||
+                min > 1
+            )
+                throw new Error('Bone layout shrink.min must be between zero and one');
+            if (options.fit !== 'contain' && options.fit !== 'width')
+                throw new Error('Bone layout shrink requires contain or width');
+            if (
+                options.above &&
+                typeof options.maxScale !== 'number' &&
+                options.maxScale?.bone !== options.above
+            )
+                throw new Error(
+                    'Bone layout shrink above a sibling requires a numeric maxScale or maxScale.bone equal to above',
+                );
+        }
         if (
             (options.align || options.above || options.pivot || options.region) &&
             options.fit !== 'contain' &&
@@ -404,6 +440,88 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         return rect ? (rect.height > rect.width ? 'portrait' : 'landscape') : undefined;
     }
 
+    private eligible(binding: Binding, orientation: 'portrait' | 'landscape' | undefined): boolean {
+        const { options, slot } = binding;
+        return (
+            options.enabled !== false &&
+            (!options.when?.orientation || options.when.orientation === orientation) &&
+            (!slot ||
+                (this.engine.spine.slotAlpha(slot) > 0 && !!this.engine.spine.slotAttachment(slot)))
+        );
+    }
+
+    /**
+     * The binding's scale cap after yielding room to the blocks standing above it with
+     * shrink.min. Every height involved is affine in this binding's factor r (its envelope
+     * scales about a fixed align point; a dependant's minimum is min × maxScale, constant or
+     * proportional to r), so each requirement solves for r directly.
+     */
+    private yieldScale(
+        binding: Binding,
+        bones: Map<string, Binding>,
+        viewport: RectLike,
+        maximum: number | undefined,
+        orientation: 'portrait' | 'landscape' | undefined,
+    ): number {
+        const { options } = binding;
+        const cap = maximum ?? Infinity;
+        const { box, point } = referenceGeometry(
+            options.referencePose!,
+            binding.bounds!,
+            options.align,
+            options.pivot,
+        );
+        const origin = viewport.y + viewport.height * (options.align?.y ?? 0.5);
+        const extent = box.y + box.height - point.y;
+        let room = Infinity;
+        for (const dependant of bones.values()) {
+            if (dependant.options.above !== binding.name || !dependant.options.shrink) continue;
+            const area = this.viewports.get(dependant.options.viewport!);
+            if (!area || !this.eligible(dependant, orientation)) continue;
+            for (const [constant, slope] of this.stackNeeds(dependant, bones, orientation)) {
+                if (extent + slope > 1e-12)
+                    room = Math.min(
+                        room,
+                        (area.y + area.height - origin - constant) / (extent + slope),
+                    );
+            }
+        }
+        if (room === Infinity) return cap;
+        const own = options.shrink
+            ? options.shrink.min *
+              (options.above
+                  ? cap
+                  : fitFactor(box, viewport, options.fit as 'contain' | 'width', cap, {
+                        width: this.limit(options.maxWidth, viewport.width),
+                        height: this.limit(options.maxHeight, viewport.height),
+                    }))
+            : 0;
+        return Math.min(cap, Math.max(own, room, 0));
+    }
+
+    /** Heights a dependant and the shrinking blocks stacked on it need, as [constant, slope] in its source's factor. */
+    private stackNeeds(
+        dependant: Binding,
+        bones: Map<string, Binding>,
+        orientation: 'portrait' | 'landscape' | undefined,
+    ): [number, number][] {
+        const { options } = dependant;
+        const scale = options.shrink!.min;
+        const minimum: [number, number] =
+            typeof options.maxScale === 'number' ? [scale * options.maxScale, 0] : [0, scale];
+        const { box } = referenceGeometry(options.referencePose!, dependant.bounds!);
+        const height = box.height / (options.region?.height ?? 1);
+        const own: [number, number] = [height * minimum[0], height * minimum[1]];
+        const needs: [number, number][] = [];
+        for (const next of bones.values()) {
+            if (next.options.above !== dependant.name || !next.options.shrink) continue;
+            if (!this.eligible(next, orientation)) continue;
+            for (const [constant, slope] of this.stackNeeds(next, bones, orientation))
+                needs.push([own[0] + constant + slope * minimum[0], own[1] + slope * minimum[1]]);
+        }
+        return needs.length ? needs : [own];
+    }
+
     private applyGroup(bones: Map<string, Binding>): void {
         const orientation = this.orientation();
         try {
@@ -413,13 +531,8 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
                 if (applied.has(binding)) return;
                 if (applying.has(binding)) throw new Error('Cyclic bone layout dependency');
                 applying.add(binding);
-                const { options, pose, slot } = binding;
-                binding.active =
-                    options.enabled !== false &&
-                    (!options.when?.orientation || options.when.orientation === orientation) &&
-                    (!slot ||
-                        (this.engine.spine.slotAlpha(slot) > 0 &&
-                            !!this.engine.spine.slotAttachment(slot)));
+                const { options, pose } = binding;
+                binding.active = this.eligible(binding, orientation);
                 binding.factor = 1;
                 if (!binding.active) {
                     applying.delete(binding);
@@ -454,9 +567,16 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
                         viewport.y,
                         Math.min(viewport.y + viewport.height, box.y + box.height),
                     );
+                    const left = options.spanAbove
+                        ? Math.min(viewport.x + viewport.width, Math.max(viewport.x, box.x))
+                        : viewport.x;
+                    const right = options.spanAbove
+                        ? Math.max(left, Math.min(viewport.x + viewport.width, box.x + box.width))
+                        : viewport.x + viewport.width;
                     viewport = {
-                        ...viewport,
+                        x: left,
                         y: bottom,
+                        width: right - left,
                         height: viewport.y + viewport.height - bottom,
                     };
                 }
@@ -508,7 +628,7 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
                                 viewport,
                                 options.fit,
                                 options.align,
-                                maximum,
+                                this.yieldScale(binding, bones, viewport, maximum, orientation),
                                 options.pivot,
                                 {
                                     width: this.limit(options.maxWidth, viewport.width),

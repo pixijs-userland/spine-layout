@@ -236,3 +236,128 @@ it('disables adaptation without losing settings and restores it without accumula
         }),
     ).toThrow(/enabled/);
 });
+
+it('shrinks the block above to its minimum first, then makes the block beneath yield', () => {
+    const { layout, settings, pose, resize, data } = composition();
+    const original = JSON.stringify(data.bones);
+    settings.bindings[0].maxScale = { bone: 'board' };
+    settings.bindings[0].shrink = { min: 0.5 };
+    layout.configure(settings);
+    for (let cycle = 0; cycle < 30; cycle++) {
+        resize(1000);
+        expect(pose('board').scaleX).toBeCloseTo(3);
+        expect(pose('header').scaleY).toBeCloseTo(2.8);
+        resize(800);
+        expect(pose('board').scaleX).toBeCloseTo(800 / 290);
+        expect(pose('button').scaleX).toBeCloseTo(800 / 290);
+        expect(pose('header').scaleY).toBeCloseTo(400 / 290);
+        expect(pose('header').y + 100 * pose('header').scaleY).toBeCloseTo(800);
+        resize(600);
+        expect(pose('board').scaleX).toBeCloseTo(600 / 290);
+        expect(pose('header').scaleY).toBeCloseTo(300 / 290);
+    }
+    expect(JSON.stringify(data.bones)).toBe(original);
+});
+
+it('keeps the yielding block centered and stops it at its own minimum', () => {
+    const { layout, settings, pose, resize } = composition();
+    settings.bindings[0].maxScale = { bone: 'board' };
+    settings.bindings[0].shrink = { min: 0.5 };
+    settings.bindings[1].shrink = { min: 0.8 };
+    layout.configure(settings);
+    resize(800);
+    expect(pose('board').scaleX).toBeCloseTo(800 / 290);
+    expect(pose('board').x).toBeCloseTo(300);
+    resize(600);
+    expect(pose('board').scaleX).toBeCloseTo(2.4);
+    expect(pose('board').x).toBeCloseTo(300);
+    expect(pose('header').scaleY).toBeCloseTo(0.24);
+    resize(1000);
+    expect(pose('board').scaleX).toBeCloseTo(3);
+    expect(pose('header').scaleY).toBeCloseTo(2.8);
+});
+
+it('shrinks a chain top-down, each block yielding only after the one above reaches its minimum', () => {
+    const { layout, settings, pose, resize } = composition();
+    settings.bindings[0].maxScale = { bone: 'board' };
+    settings.bindings[0].shrink = { min: 0.5 };
+    settings.bindings[2] = {
+        spine: 'root',
+        bone: 'logo',
+        fit: 'contain',
+        above: 'header',
+        viewport: 'game',
+        referenceBounds: { x: -20, y: 0, width: 40, height: 20 },
+        referencePose: { x: -220, y: 100, scaleX: 1, scaleY: 1 },
+        align: { x: 0.5, y: 0 },
+        maxScale: { bone: 'header' },
+        shrink: { min: 1 },
+    };
+    layout.configure(settings);
+    resize(1200);
+    expect(pose('board').scaleX).toBeCloseTo(3);
+    expect(pose('header').scaleY).toBeCloseTo(3);
+    expect(pose('logo').scaleY).toBeCloseTo(3);
+    resize(1000);
+    expect(pose('board').scaleX).toBeCloseTo(3);
+    expect(pose('header').scaleY).toBeCloseTo(280 / 120);
+    expect(pose('logo').scaleY).toBeCloseTo(280 / 120);
+    resize(800);
+    expect(pose('board').scaleX).toBeCloseTo(800 / 300);
+    expect(pose('header').scaleY).toBeCloseTo(400 / 300);
+    expect(pose('logo').scaleY).toBeCloseTo(400 / 300);
+    expect(pose('logo').y + 20 * pose('logo').scaleY).toBeCloseTo(800);
+});
+
+it('validates shrink before replacing bindings', () => {
+    const { layout, settings, pose, resize } = composition();
+    const range = structuredClone(settings);
+    range.bindings[0].maxScale = { bone: 'board' };
+    range.bindings[0].shrink = { min: 1.5 };
+    expect(() => layout.configure(range)).toThrow('shrink.min');
+    const uncapped = structuredClone(settings);
+    uncapped.bindings[0].shrink = { min: 0.5 };
+    expect(() => layout.configure(uncapped)).toThrow('maxScale');
+    const unrelated = structuredClone(settings);
+    unrelated.bindings[0].maxScale = { bone: 'header' };
+    unrelated.bindings[0].shrink = { min: 0.5 };
+    expect(() => layout.configure(unrelated)).toThrow();
+    const cover = structuredClone(settings);
+    cover.bindings[1] = {
+        ...cover.bindings[1],
+        fit: 'cover',
+        align: undefined,
+        shrink: { min: 0.5 },
+    };
+    expect(() => layout.configure(cover)).toThrow();
+    resize(1000);
+    expect(pose('header').scaleY).toBeCloseTo(2.8);
+});
+
+it('keeps a spanAbove region on the yielding block rather than the whole viewport', () => {
+    const { layout, settings, pose, resize } = composition();
+    settings.bindings[0].maxScale = { bone: 'board' };
+    settings.bindings[0].shrink = { min: 0.5 };
+    settings.bindings[2] = {
+        spine: 'root',
+        bone: 'logo',
+        fit: 'contain',
+        above: 'board',
+        spanAbove: true,
+        viewport: 'game',
+        referenceBounds: { x: -20, y: -10, width: 40, height: 20 },
+        referencePose: { x: -220, y: 100, scaleX: 1, scaleY: 1 },
+        region: { x: 0, y: 0, width: 0.2, height: 1 },
+        align: { x: 0, y: 0.5 },
+        maxScale: { bone: 'board' },
+    };
+    layout.configure(settings);
+    for (const height of [1000, 800, 600, 1000]) {
+        resize(height);
+        const board = pose('board').scaleX;
+        expect(pose('logo').x - 20 * pose('logo').scaleX).toBeCloseTo(300 - 100 * board);
+    }
+    const invalid = structuredClone(settings);
+    delete invalid.bindings[2].above;
+    expect(() => layout.configure(invalid)).toThrow('spanAbove');
+});

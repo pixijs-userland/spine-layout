@@ -28,7 +28,14 @@ export interface BoneLayoutOptions {
     /** Fractional subrectangle of the viewport, after resolving above. */
     region?: { x: number; y: number; width: number; height: number };
     above?: string;
+    /** Limit the area above the `above` sibling to that sibling's horizontal span. */
+    spanAbove?: boolean;
     maxScale?: number | { bone: string };
+    /**
+     * Smallest fraction of its full size the block may shrink to (`maxScale` above a sibling,
+     * its own fit otherwise). Past it, the block it stands `above` shrinks to make room.
+     */
+    shrink?: { min: number };
     coverFallback?: 'shift';
     viewport?: string;
     minScale?: number;
