@@ -372,7 +372,7 @@ describe('SpineLayout.addInstancesFromDataArray — skeletons that arrive after 
         expect([...layout.spines.keys()]).toEqual(['root', 'bg']);
     });
 
-    it('binds the bone layout rules that were waiting for the late skeleton', () => {
+    it('binds the bone layout rules waiting for the late skeleton once the host refreshes', () => {
         const layout = waitingForPopup();
 
         layout.boneLayout.configure({
@@ -382,7 +382,10 @@ describe('SpineLayout.addInstancesFromDataArray — skeletons that arrive after 
         expect(layout.boneLayout.pending).toEqual(['popup/root']);
 
         layout.addInstancesFromDataArray([instance('popup')]);
+        // not before the host has posed it: the rule may measure what `init` selects
+        expect(layout.boneLayout.getScale('popup', 'root')).toBeUndefined();
 
+        layout.boneLayout.refresh();
         expect(layout.boneLayout.pending).toEqual([]);
         expect(layout.boneLayout.getScale('popup', 'root')).toBeDefined();
     });

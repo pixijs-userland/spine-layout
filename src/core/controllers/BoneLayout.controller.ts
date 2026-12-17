@@ -39,6 +39,33 @@ type SpineBindings = { bones: Map<string, Binding>; unhook: () => void };
 
 const keyOf = (entry: { spine: string; bone: string }) => `${entry.spine}/${entry.bone}`;
 
+const KNOWN_OPTIONS = new Set([
+    'spine',
+    'bone',
+    'enabled',
+    'referenceHeight',
+    'referenceWidth',
+    'maxWidth',
+    'offset',
+    'maxHeight',
+    'referenceBounds',
+    'fit',
+    'referencePose',
+    'align',
+    'pivot',
+    'region',
+    'above',
+    'maxScale',
+    'shrink',
+    'spanAbove',
+    'coverFallback',
+    'viewport',
+    'minScale',
+    'anchor',
+    'when',
+    'follow',
+]);
+
 /** The sibling bones a binding is placed or capped by: they must be bound before it. */
 const dependenciesOf = (entry: BoneLayoutBinding) => [
     ...(entry.follow?.sources ?? []),
@@ -54,9 +81,11 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
     private height = 0;
     /** The document {@link configure} was given, resolved again as orientation and spines change. */
     private settings?: BoneLayoutSettings;
-    /** The bindings bound from {@link settings}, by spine and bone. */
-    private configured = new Map<string, { spine: SpineID; bone: string }>();
-    /** The orientation {@link settings} were last resolved for. */
+    /** The bindings bound from {@link settings}, by `spine/bone`, with the options they were bound with. */
+    private configured = new Map<string, { spine: SpineID; bone: string; options: string }>();
+    /** Configured rules taken off with {@link remove}: they stay off until the next {@link configure}. */
+    private removed = new Set<string>();
+    /** The orientation the configured rules were last bound for. */
     private resolvedFor?: Orientation;
     /** The orientation {@link setOrientation} named; the game viewport's shape decides without one. */
     private explicitOrientation?: Orientation;
@@ -77,13 +106,15 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
     configure(settings: BoneLayoutSettings): void {
         this.validateStructure(settings);
         const orientation = this.orientation();
-        const { entries } = this.resolve(settings, orientation);
-        this.validateBindings(entries);
+        const { entries, waiting } = this.resolve(settings, orientation, new Set());
+        this.validateBindings(entries, entries);
+        this.validateWaiting(waiting);
         this.clearBindings();
         this.configured.clear();
+        this.removed.clear();
         this.settings = JSON.parse(JSON.stringify(settings)) as BoneLayoutSettings;
-        this.resolvedFor = orientation;
         this.bindEntries(entries);
+        this.resolvedFor = orientation;
     }
 
     /**
@@ -92,7 +123,9 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
      */
     validateSettings(settings: BoneLayoutSettings): void {
         this.validateStructure(settings);
-        this.validateBindings(this.resolve(settings, this.orientation()).entries);
+        const { entries, waiting } = this.resolve(settings, this.orientation(), new Set());
+        this.validateBindings(entries, entries);
+        this.validateWaiting(waiting);
     }
 
     /**
@@ -109,8 +142,10 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
 
     /**
      * Binds the configured rules that were waiting for a spine which is now registered, without
-     * touching the bindings already standing (their animation and pose carry on). The layout
-     * calls it whenever it builds more spines; call it after registering spines yourself.
+     * touching the bindings already standing (their animation, pose and measured bounds carry
+     * on). Call it once new spines stand in the pose their rules should measure (after `init`
+     * or the replayed states have been applied); {@link setOrientation} and the `game`
+     * {@link setViewport} do the same.
      */
     refresh(): void {
         this.sync();
@@ -118,34 +153,38 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
 
     /** The configured rules (`spine/bone`) waiting for a spine that is not registered yet. */
     get pending(): string[] {
-        return this.settings ? this.resolve(this.settings, this.orientation()).pending : [];
+        return this.settings
+            ? this.resolve(this.settings, this.orientation(), this.removed).waiting.map(keyOf)
+            : [];
     }
 
-    /** Brings the bindings up to date with the configured document, orientation and spines. */
+    /**
+     * Brings the bindings up to date with the configured document, orientation and spines. When
+     * the orientation a document depends on turns, every configured rule is rebound and its
+     * bounds measured again in the new orientation's pose. Otherwise rules that left are taken
+     * off, new or changed ones are bound, and standing ones keep their measured bounds. Nothing
+     * is touched unless every rule about to be bound passes its checks.
+     */
     private sync(): void {
         const settings = this.settings;
         if (!settings) return;
         const orientation = this.orientation();
-        const { entries } = this.resolve(settings, orientation);
+        const { entries } = this.resolve(settings, orientation, this.removed);
         const turned = orientation !== this.resolvedFor && this.dependsOnOrientation(settings);
+        const wanted = new Set(entries.map(keyOf));
         const fresh = turned
             ? entries
-            : entries.filter((entry) => !this.configured.has(keyOf(entry)));
+            : entries.filter(
+                  (entry) => this.configured.get(keyOf(entry))?.options !== JSON.stringify(entry),
+              );
+        const leaving = [...this.configured].filter(([key]) => turned || !wanted.has(key));
+        if (fresh.length || leaving.length) {
+            this.validateBindings(entries, fresh);
+            for (const [, { spine, bone }] of leaving) this.remove(spine, bone, false);
+            this.bindEntries(fresh);
+        }
+        // only once bound: a failed turn is attempted again on the next sync
         this.resolvedFor = orientation;
-        if (!fresh.length && !turned) return;
-        this.validateBindings(entries);
-        if (turned) {
-            for (const { spine, bone } of [...this.configured.values()]) this.remove(spine, bone);
-            this.configured.clear();
-        }
-        this.bindEntries(fresh);
-    }
-
-    private bindEntries(entries: BoneLayoutBinding[]): void {
-        for (const { spine, bone, ...options } of entries) {
-            this.set(spine, bone, options);
-            this.configured.set(keyOf({ spine, bone }), { spine, bone });
-        }
     }
 
     /** Whether resolving the document for another orientation can give other rules. */
@@ -157,6 +196,14 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         );
     }
 
+    private bindEntries(entries: BoneLayoutBinding[]): void {
+        for (const entry of entries) {
+            const { spine, bone, ...options } = entry;
+            this.set(spine, bone, options);
+            this.configured.set(keyOf(entry), { spine, bone, options: JSON.stringify(entry) });
+        }
+    }
+
     /**
      * The document's rules for an orientation: each binding replaced by its orientation override,
      * a clamp meant for another orientation dropped, then split into the rules that can be bound
@@ -165,9 +212,11 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
     private resolve(
         settings: BoneLayoutSettings,
         orientation: Orientation | undefined,
-    ): { entries: BoneLayoutBinding[]; pending: string[] } {
+        removed: Set<string>,
+    ): { entries: BoneLayoutBinding[]; waiting: BoneLayoutBinding[] } {
         const overrides = (orientation && settings.orientations?.[orientation]) || [];
-        const merged = settings.bindings.map((binding) => {
+        const kept = settings.bindings.filter((binding) => !removed.has(keyOf(binding)));
+        const merged = kept.map((binding) => {
             const entry = overrides.find((item) => keyOf(item) === keyOf(binding)) ?? binding;
             const clamp = entry.follow?.clamp;
             if (!clamp?.orientation || clamp.orientation === orientation) return entry;
@@ -199,7 +248,7 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         }
         return {
             entries: merged.filter((entry) => !waiting.has(keyOf(entry))),
-            pending: merged.filter((entry) => waiting.has(keyOf(entry))).map(keyOf),
+            waiting: merged.filter((entry) => waiting.has(keyOf(entry))),
         };
     }
 
@@ -208,8 +257,21 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         if (settings?.version !== 1 || !Array.isArray(settings.bindings)) {
             throw new Error('Bone layout settings require version 1 and a bindings array');
         }
+        const checkRule = (entry: BoneLayoutBinding, where: string) => {
+            if (typeof entry !== 'object' || entry === null)
+                throw new Error(`Bone layout ${where} rule must be an object`);
+            if (typeof entry.spine !== 'string' || !entry.spine)
+                throw new Error(`Bone layout ${where} rule requires a spine`);
+            if (typeof entry.bone !== 'string' || !entry.bone)
+                throw new Error(`Bone layout ${where} rule requires a bone`);
+            for (const key of Object.keys(entry)) {
+                if (!KNOWN_OPTIONS.has(key))
+                    throw new Error(`Unknown bone layout option "${key}" in ${keyOf(entry)}`);
+            }
+        };
         const keys = new Set<string>();
         for (const entry of settings.bindings) {
+            checkRule(entry, 'binding');
             if (keys.has(keyOf(entry)))
                 throw new Error(`Duplicate bone layout binding: ${keyOf(entry)}`);
             keys.add(keyOf(entry));
@@ -229,6 +291,7 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
                 throw new Error(`Bone layout orientations.${orientation} must be an array`);
             const seen = new Set<string>();
             for (const entry of overrides as BoneLayoutBinding[]) {
+                checkRule(entry, orientation);
                 const key = keyOf(entry);
                 if (seen.has(key))
                     throw new Error(`Duplicate bone layout ${orientation} override: ${key}`);
@@ -239,8 +302,12 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         }
     }
 
-    /** Checks rules that are about to be bound together, against the registered spines. */
-    private validateBindings(bindings: BoneLayoutBinding[]): void {
+    /**
+     * Checks rules that are about to stand together, against the registered spines: `checked`
+     * (the ones about to be bound) in full, measuring their bounds, and the whole set's sibling
+     * and cycle graph. Standing rules keep the bounds they were measured with.
+     */
+    private validateBindings(bindings: BoneLayoutBinding[], checked: BoneLayoutBinding[]): void {
         const settings = { bindings };
         const seen = new Set<string>();
         // Validate the entire replacement before disturbing the current scene.
@@ -248,8 +315,8 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
             const key = `${entry.spine}/${entry.bone}`;
             if (seen.has(key)) throw new Error(`Duplicate bone layout binding: ${key}`);
             seen.add(key);
-            this.validate(entry.spine, entry.bone, entry);
         }
+        for (const entry of checked) this.validate(entry.spine, entry.bone, entry);
         for (const entry of settings.bindings) {
             const bone = this.spines.get(entry.spine)!.skeleton.findBone(entry.bone)!;
             for (const source of dependenciesOf(entry)) {
@@ -285,6 +352,15 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
             visited.add(key);
         };
         for (const entry of settings.bindings) visit(entry);
+    }
+
+    /** A waiting rule whose own spine is registered must still name one of its bones. */
+    private validateWaiting(waiting: BoneLayoutBinding[]): void {
+        for (const entry of waiting) {
+            const spine = this.spines.get(entry.spine);
+            if (spine && !spine.skeleton.findBone(entry.bone))
+                throw new Error(`Bone layout: no bone "${entry.bone}" in spine "${entry.spine}"`);
+        }
     }
 
     set(spineID: SpineID, boneName: string, options: BoneLayoutOptions): void {
@@ -334,8 +410,9 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         this.validateRect(viewport, 'viewport', true);
         if (!name) throw new Error('Bone layout viewport requires a name');
         this.viewports.set(name, { ...viewport });
-        // without a named orientation the game viewport's shape is the orientation
-        if (name === 'game' && !this.explicitOrientation) this.sync();
+        // the game viewport may turn the orientation (without a named one) and marks a host's
+        // layout pass, after which rules waiting for newly posed spines can measure them
+        if (name === 'game') this.sync();
     }
 
     /** Compatibility with the initial maxHeight prototype. */
@@ -349,13 +426,20 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
         return this.bindings.get(spineID)?.bones.get(boneName)?.factor;
     }
 
-    remove(spineID: SpineID, boneName: string): void {
+    /**
+     * Takes a binding off and restores its bone. A rule of the configured document stays off
+     * until the next {@link configure}.
+     */
+    remove(spineID: SpineID, boneName: string, keepOff = true): void {
+        const key = keyOf({ spine: spineID, bone: boneName });
+        if (keepOff && this.settings?.bindings.some((entry) => keyOf(entry) === key))
+            this.removed.add(key);
+        this.configured.delete(key);
         const group = this.bindings.get(spineID);
         const binding = group?.bones.get(boneName);
         if (!group || !binding) return;
         this.restore(binding);
         group.bones.delete(boneName);
-        this.configured.delete(keyOf({ spine: spineID, bone: boneName }));
         if (!group.bones.size) {
             group.unhook();
             this.bindings.delete(spineID);
@@ -365,6 +449,7 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
     clear(): void {
         this.clearBindings();
         this.configured.clear();
+        this.removed.clear();
         this.settings = undefined;
         this.resolvedFor = undefined;
         this.explicitOrientation = undefined;
@@ -381,34 +466,8 @@ export class BoneLayoutController<T extends EngineTypes = EngineTypes> {
     }
 
     private validate(spineID: string, boneName: string, options: BoneLayoutOptions): void {
-        const known = new Set([
-            'spine',
-            'bone',
-            'enabled',
-            'referenceHeight',
-            'referenceWidth',
-            'maxWidth',
-            'offset',
-            'maxHeight',
-            'referenceBounds',
-            'fit',
-            'referencePose',
-            'align',
-            'pivot',
-            'region',
-            'above',
-            'maxScale',
-            'shrink',
-            'spanAbove',
-            'coverFallback',
-            'viewport',
-            'minScale',
-            'anchor',
-            'when',
-            'follow',
-        ]);
         for (const key of Object.keys(options)) {
-            if (!known.has(key)) throw new Error(`Unknown bone layout option "${key}"`);
+            if (!KNOWN_OPTIONS.has(key)) throw new Error(`Unknown bone layout option "${key}"`);
         }
         if (options.enabled !== undefined && typeof options.enabled !== 'boolean')
             throw new Error('Bone layout enabled must be boolean');
