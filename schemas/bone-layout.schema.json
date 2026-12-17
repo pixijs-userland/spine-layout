@@ -162,6 +162,10 @@
             "type": "string",
             "minLength": 1
           },
+          "spanAbove": {
+            "type": "boolean",
+            "description": "Limit the area above the `above` sibling to that sibling's horizontal span."
+          },
           "maxScale": {
             "oneOf": [
               {
@@ -182,6 +186,21 @@
                 }
               }
             ]
+          },
+          "shrink": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "min"
+            ],
+            "description": "Smallest fraction of its full size the block may shrink to (maxScale above a sibling, its own fit otherwise). Past it, the block it stands above shrinks to make room.",
+            "properties": {
+              "min": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
           },
           "align": {
             "type": "object",
