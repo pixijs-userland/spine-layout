@@ -371,6 +371,21 @@ describe('SpineLayout.addInstancesFromDataArray — skeletons that arrive after 
 
         expect([...layout.spines.keys()]).toEqual(['root', 'bg']);
     });
+
+    it('binds the bone layout rules that were waiting for the late skeleton', () => {
+        const layout = waitingForPopup();
+
+        layout.boneLayout.configure({
+            version: 1,
+            bindings: [{ spine: 'popup', bone: 'root', referenceHeight: 100, maxHeight: 50 }],
+        });
+        expect(layout.boneLayout.pending).toEqual(['popup/root']);
+
+        layout.addInstancesFromDataArray([instance('popup')]);
+
+        expect(layout.boneLayout.pending).toEqual([]);
+        expect(layout.boneLayout.getScale('popup', 'root')).toBeDefined();
+    });
 });
 
 /** A skeleton posed differently for each shape of screen, plus the `init` every scene has. */

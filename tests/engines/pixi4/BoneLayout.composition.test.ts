@@ -361,3 +361,129 @@ it('keeps a spanAbove region on the yielding block rather than the whole viewpor
     delete invalid.bindings[2].above;
     expect(() => layout.configure(invalid)).toThrow('spanAbove');
 });
+
+it('replaces bindings per orientation, named by the game or read from the game viewport', () => {
+    const { spine, data, settings, pose } = composition();
+    const layout = new BoneLayoutController(engine, new Map([['root', spine]]));
+    const document: BoneLayoutSettings = {
+        ...structuredClone(settings),
+        orientations: { portrait: [{ spine: 'root', bone: 'button', enabled: false }] },
+    };
+    layout.configure(document);
+    const frame = (width: number, height: number) => {
+        layout.setViewport('game', { x: 0, y: 0, width, height });
+        engine.spine.update(spine, 0);
+    };
+    frame(600, 1200);
+    // the viewport is taller than wide: the portrait override (button left alone) applies
+    expect(pose('button').scaleX).toBeCloseTo(1);
+    frame(600, 500);
+    expect(pose('button').scaleX).toBeCloseTo(3);
+
+    // the game's own decision wins over the viewport's shape, and turning back restores it
+    layout.setOrientation('portrait');
+    frame(600, 500);
+    expect(pose('button').scaleX).toBeCloseTo(1);
+    layout.setOrientation('landscape');
+    frame(600, 1200);
+    expect(pose('button').scaleX).toBeCloseTo(3);
+    expect(data).toBeDefined();
+});
+
+it('keeps rules for unregistered spines pending and binds them once the spine exists', () => {
+    const { spine, data, settings } = composition();
+    const spines = new Map([['root', spine]]);
+    const layout = new BoneLayoutController(engine, spines);
+    const late = engine.spine.create(data);
+    late.autoUpdate = false;
+    const document: BoneLayoutSettings = structuredClone(settings);
+    // a board of the late spine, and a button placed by it: both wait for that spine
+    document.bindings.push(
+        { ...structuredClone(settings.bindings[1]), spine: 'late' },
+        { spine: 'late', bone: 'button', follow: { sources: ['board'], scale: true } },
+    );
+    expect(() => layout.configure(document)).not.toThrow();
+    expect(layout.pending.sort()).toEqual(['late/board', 'late/button']);
+    expect(layout.getScale('root', 'board')).toBeDefined();
+    expect(layout.getScale('late', 'board')).toBeUndefined();
+
+    spines.set('late', late);
+    layout.refresh();
+    expect(layout.pending).toEqual([]);
+    layout.setViewport('game', { x: 0, y: 0, width: 600, height: 1200 });
+    engine.spine.update(late, 0);
+    const button = engine.spine.bonePose(late.skeleton.findBone('button')!);
+    expect(layout.getScale('late', 'board')).toBeCloseTo(3);
+    expect(button.scaleX).toBeCloseTo(3);
+});
+
+it('binds new rules without disturbing the standing ones', () => {
+    const { spine, data, settings } = composition();
+    const spines = new Map([['root', spine]]);
+    const layout = new BoneLayoutController(engine, spines);
+    const document: BoneLayoutSettings = structuredClone(settings);
+    document.bindings.push({
+        spine: 'late',
+        bone: 'logo',
+        referenceHeight: 100,
+        maxHeight: 50,
+    });
+    layout.configure(document);
+    const standing = (
+        layout as unknown as { bindings: Map<string, { bones: Map<string, unknown> }> }
+    ).bindings
+        .get('root')!
+        .bones.get('board');
+    spines.set('late', engine.spine.create(data));
+    layout.refresh();
+    const after = (
+        layout as unknown as { bindings: Map<string, { bones: Map<string, unknown> }> }
+    ).bindings
+        .get('root')!
+        .bones.get('board');
+    expect(after).toBe(standing);
+    expect(layout.pending).toEqual([]);
+});
+
+it('drops a clamp meant for the other orientation before waiting for its bounds', () => {
+    const { spine, settings } = composition();
+    const layout = new BoneLayoutController(engine, new Map([['root', spine]]));
+    const document: BoneLayoutSettings = structuredClone(settings);
+    document.bindings[2].follow!.clamp = {
+        viewport: 'game',
+        marginLeft: 0,
+        referenceBounds: { spine: 'late' },
+        orientation: 'portrait',
+    };
+    layout.setOrientation('landscape');
+    layout.configure(document);
+    expect(layout.pending).toEqual([]);
+    layout.setOrientation('portrait');
+    expect(layout.pending).toEqual(['root/logo']);
+    expect(layout.getScale('root', 'logo')).toBeUndefined();
+});
+
+it('rejects malformed orientation overrides before replacing working bindings', () => {
+    const { layout, settings } = composition();
+    const stray: BoneLayoutSettings = {
+        ...structuredClone(settings),
+        orientations: { portrait: [{ spine: 'root', bone: 'root', enabled: false }] },
+    };
+    expect(() => layout.configure(stray)).toThrow('override has no binding');
+    const unknown = { ...structuredClone(settings), orientations: { upright: [] } };
+    expect(() => layout.configure(unknown as unknown as BoneLayoutSettings)).toThrow(
+        'Unknown bone layout orientation',
+    );
+    const twice: BoneLayoutSettings = {
+        ...structuredClone(settings),
+        orientations: {
+            portrait: [
+                { spine: 'root', bone: 'logo', enabled: false },
+                { spine: 'root', bone: 'logo', enabled: true },
+            ],
+        },
+    };
+    expect(() => layout.configure(twice)).toThrow('Duplicate');
+    expect(() => layout.setOrientation('upright' as never)).toThrow('orientation');
+    expect(layout.getScale('root', 'board')).toBeDefined();
+});

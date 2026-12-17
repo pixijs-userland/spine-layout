@@ -55,9 +55,18 @@ export interface BoneLayoutOptions {
     };
 }
 
+/** One rule of a settings document: the options of one bone of one spine. */
+export type BoneLayoutBinding = BoneLayoutOptions & { spine: string; bone: string };
+
 export interface BoneLayoutSettings {
     version: 1;
-    bindings: (BoneLayoutOptions & { spine: string; bone: string })[];
+    bindings: BoneLayoutBinding[];
+    /**
+     * Rules that replace a binding of the same spine/bone, whole, while the layout is in that
+     * orientation (see `BoneLayoutController.setOrientation`). Each must name a binding of
+     * `bindings`.
+     */
+    orientations?: { portrait?: BoneLayoutBinding[]; landscape?: BoneLayoutBinding[] };
 }
 
 export const BONE_LAYOUT_SETTINGS_FILE = 'bone-layout.json';

@@ -4,12 +4,25 @@ Bone layout is a Spine Layout feature. Its solver and pose lifecycle are in the 
 
 ## Shared document
 
-`settings/bone-layout.json` has `version: 1` and a `bindings` array. The executable types are exported as `BoneLayoutSettings` and `BoneLayoutOptions`; `schemas/bone-layout.schema.json` describes the JSON shape. A `(spine instance ID, bone name)` pair is unique. IDs refer to concrete scene instances, not all instances of a skeleton. Configure after the scene has been built:
+`settings/bone-layout.json` has `version: 1`, a `bindings` array and optional `orientations` overrides. The executable types are exported as `BoneLayoutSettings` and `BoneLayoutOptions`; `schemas/bone-layout.schema.json` describes the JSON shape. A `(spine instance ID, bone name)` pair is unique. IDs refer to concrete scene instances, not all instances of a skeleton. Configure after the scene has been built:
 
 ```ts
 layout.boneLayout.configure(settings);
 layout.boneLayout.setViewport('game', gameRect);
 layout.boneLayout.setViewport('screen', screenRect);
+```
+
+### Orientation and late spines
+
+The document is kept after `configure` and resolved again whenever what it depends on changes:
+
+- `orientations: { portrait?: [...], landscape?: [...] }` lists rules that replace the binding of the same spine/bone, whole, in that orientation. Every override must name a binding of `bindings`. A `follow.clamp.orientation` for the other orientation is dropped, together with its bounds. `when.orientation` keeps working as before.
+- The orientation is the shape of the `game` viewport unless the host names it: `layout.boneLayout.setOrientation('portrait' | 'landscape' | undefined)`. A game whose own UI decides portrait/landscape (for example by a threshold, or on desktop) passes that decision, so the layout and the UI never disagree. When the orientation turns, the configured rules are rebound (only if the document has overrides or orientation clamps).
+- A rule whose spine is not registered yet, or whose `referenceBounds`/clamp bounds measure such a spine, waits instead of failing, and so does every rule placed or capped by it (`above`, `follow.sources`, `offset.scaleWith`, `maxScale.bone`). `layout.boneLayout.pending` lists them as `spine/bone`. SpineLayout binds them as soon as it builds the spines (`addInstancesFromManifest`, `addInstancesFromDataArray`, `createInstance`), without touching bindings already standing; after registering spines another way, call `layout.boneLayout.refresh()`. A rule for a registered spine is still checked strictly: a missing bone or a missing sibling is rejected before anything is replaced.
+
+```ts
+layout.boneLayout.configure(settings); // once: base bindings plus orientation overrides
+layout.boneLayout.setOrientation(ui.isPortrait ? 'portrait' : 'landscape'); // on every UI layout
 ```
 
 Viewports and reference rectangles use the target bone parent's authored coordinates (Y up). Screen and game are distinct: a background may cover the renderer while the chest and popup use the area left by the platform GUI. The caller converts each viewport to this space, including its position and scale. The example bindings share the root bone parent; nested parents need their own correctly converted viewport names. Settings contain no window, DOM, renderer, callback or game-controller reference. Unknown/unavailable viewport areas leave that binding dormant until the host supplies them.
@@ -46,4 +59,4 @@ Integration responsibilities:
 
 Consumer projects keep the shared document in `assets/settings/bone-layout.json`. The remaining game-specific flight targets, round transitions and GUI field discovery belong to game adapters, even when a future generic anchor/target rule is useful.
 
-`maxWidth` and `maxHeight` accept numbers or percentages. Without a fit mode, supply the matching `referenceWidth`/`referenceHeight`; both ceilings compose into one uniform shrink factor. With contain/width fitting, the measured reference box supplies dimensions and the ceilings additionally cap its factor. Cover rejects size ceilings. `offset: { x, y, scaleWith? }` adds parent-space translation after fitting; an optional fitted sibling supplies the scale factor for authored overlap or spacing. Offset dependencies use the same validation graph. `validateSettings()` checks a candidate document without replacing bindings.
+`maxWidth` and `maxHeight` accept numbers or percentages. Without a fit mode, supply the matching `referenceWidth`/`referenceHeight`; both ceilings compose into one uniform shrink factor. With contain/width fitting, the measured reference box supplies dimensions and the ceilings additionally cap its factor. Cover rejects size ceilings. `offset: { x, y, scaleWith? }` adds parent-space translation after fitting; an optional fitted sibling supplies the scale factor for authored overlap or spacing. Offset dependencies use the same validation graph. `validateSettings()` checks a candidate document without replacing bindings: its shape, and every rule that could be bound now.
